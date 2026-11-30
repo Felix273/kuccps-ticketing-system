@@ -147,6 +147,7 @@ model Ticket {
   history       TicketHistory[]
   csatResponses CsatResponse[]
   notifications Notification[]
+  suggestionFeedback TicketSuggestionFeedback[]
 
   @@index([ticketNumber])
   @@index([status])
@@ -717,4 +718,21 @@ model RateLimitBucket {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+// Officer feedback on suggested solutions ("was this suggestion helpful?").
+// Used to rank suggestions for future tickets.
+model TicketSuggestionFeedback {
+  id         String   @id @default(uuid())
+  ticketId   String
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId     String
+  sourceType String // ticket | article
+  sourceId   String
+  helpful    Boolean
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([ticketId, userId, sourceType, sourceId])
+  @@index([sourceType, sourceId])
 }

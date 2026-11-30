@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { 
   X, 
   Mail, 
@@ -6,7 +6,6 @@ import {
   User, 
   Clock, 
   AlertCircle, 
-  CheckCircle2, 
   Tag, 
   Building2, 
   MessageSquare, 
@@ -20,8 +19,6 @@ import {
   ChevronDown, 
   ChevronRight, 
   ShieldCheck, 
-  Sparkles, 
-  BookOpen, 
   ArrowUpRight 
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -29,6 +26,7 @@ import { ticketService } from '../../services/ticketService';
 import { knowledgeBaseService } from '../../services/knowledgeBaseService';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { TicketActionDialog } from './TicketActionDialog';
+import { TicketSuggestionsPanel } from './TicketSuggestionsPanel';
 import { buildActivityTimeline } from '../../utils/ticketActivity';
 import { can } from '../../utils/permissions';
 
@@ -91,20 +89,31 @@ export const TicketDetailModal = ({ ticket: ticketSummary, onClose, onUpdate, cu
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [actionDialog, showEscalation, pendingStatusUpdate, replyText, onClose]);
 
+  const loadSuggestions = useCallback(async () => {
+    setSuggestionsLoading(true);
+    try {
+      const response = await knowledgeBaseService.getTicketSuggestions(ticketSummary.id);
+      if (response.success) setSuggestions(response.suggestions);
+    } catch (error) {
+      console.warn('Could not load ticket suggestions:', error.message);
+    } finally {
+      setSuggestionsLoading(false);
+    }
+  }, [ticketSummary.id]);
+
   useEffect(() => {
-    const loadSuggestions = async () => {
-      setSuggestionsLoading(true);
-      try {
-        const response = await knowledgeBaseService.getTicketSuggestions(ticket.id);
-        if (response.success) setSuggestions(response.suggestions);
-      } catch (error) {
-        console.warn('Could not load ticket suggestions:', error.message);
-      } finally {
-        setSuggestionsLoading(false);
-      }
-    };
     loadSuggestions();
-  }, [ticket.id]);
+  }, [loadSuggestions]);
+
+  // "Add to reply" from a suggestion: append to the reply box and switch to the conversation.
+  const handleUseInReply = text => {
+    setReplyText(current => (current.trim() ? `${current.trimEnd()}
+
+${text}` : text));
+    setIsInternal(false);
+    setActiveTab('thread');
+    toast.success('Added to your reply: review and edit before sending');
+  };
 
   const executeStatusUpdate = async (newStatus, details = null) => {
     setIsUpdating(true);
@@ -466,94 +475,14 @@ export const TicketDetailModal = ({ ticket: ticketSummary, onClose, onUpdate, cu
                   </div>
                 </div>
 
-                {/* AI / SOP Suggestions */}
-                <div className="bg-white rounded-lg p-5 border border-zinc-200 space-y-4">
-                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-[#990024]" />
-                      <span className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-900">
-                        Operational Triage & Knowledge Suggestions
-                      </span>
-                    </div>
-                    <span className="font-mono text-[10px] text-zinc-400">TELEMETRY_ASSIST</span>
-                  </div>
-
-                  {suggestionsLoading ? (
-                    <p className="font-mono text-xs text-zinc-400">Scanning knowledge articles and similar tickets...</p>
-                  ) : suggestions ? (
-                    <div className="space-y-4">
-                      <p className="text-xs text-zinc-600 font-sans leading-relaxed">
-                        {suggestions.summary}
-                      </p>
-
-                      <div>
-                        <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-700 mb-2">
-                          Recommended Actions
-                        </h4>
-                        <div className="space-y-1.5 font-mono text-xs">
-                          {suggestions.recommendedActions?.map((action, index) => (
-                            <div key={index} className="flex items-start gap-2 text-zinc-700">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                              <span>{action}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div className="bg-zinc-50/60 rounded border border-zinc-200 p-3 text-xs font-mono">
-                          <span className="text-[10px] uppercase font-bold text-zinc-500 block mb-1">Missing Details</span>
-                          {suggestions.missingInfo?.length > 0 ? (
-                            <div className="space-y-1 text-zinc-700">
-                              {suggestions.missingInfo.map(item => (
-                                <p key={item}>• {item}</p>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="text-zinc-500">Triage details look complete.</p>
-                          )}
-                        </div>
-
-                        <div className="bg-zinc-50/60 rounded border border-zinc-200 p-3 text-xs font-mono">
-                          <span className="text-[10px] uppercase font-bold text-zinc-500 block mb-1">Priority Check</span>
-                          <p className="text-zinc-700">Current: <strong>{ticket.priority}</strong></p>
-                          <p className="text-zinc-700">Suggested: <strong className="text-[#990024]">{suggestions.priorityAssessment?.suggested || ticket.priority}</strong></p>
-                        </div>
-
-                        <div className="bg-zinc-50/60 rounded border border-zinc-200 p-3 text-xs font-mono">
-                          <span className="text-[10px] uppercase font-bold text-zinc-500 block mb-1">Similar Active Incidents</span>
-                          {suggestions.similarTickets?.length > 0 ? (
-                            <div className="space-y-1 text-zinc-700 truncate">
-                              {suggestions.similarTickets.slice(0, 2).map(item => (
-                                <p key={item.ticketNumber} className="truncate">#{item.ticketNumber}: {item.subject}</p>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="text-zinc-500">No duplicate incidents detected.</p>
-                          )}
-                        </div>
-                      </div>
-
-                      {suggestions.articles?.length > 0 && (
-                        <div>
-                          <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-700 mb-2">
-                            Referenced SOPs & Procedures
-                          </h4>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {suggestions.articles.map(article => (
-                              <div key={article.id} className="p-2.5 rounded border border-zinc-200 bg-zinc-50/60 text-xs">
-                                <p className="font-bold text-zinc-900">{article.title}</p>
-                                <p className="text-zinc-500 line-clamp-2 mt-0.5">{article.excerpt}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="font-mono text-xs text-zinc-400">No automated suggestions triggered for this category.</p>
-                  )}
-                </div>
+                <TicketSuggestionsPanel
+                  ticket={ticket}
+                  suggestions={suggestions}
+                  loading={suggestionsLoading}
+                  onReload={loadSuggestions}
+                  onUseInReply={handleUseInReply}
+                  onSuggestionsChange={setSuggestions}
+                />
 
                 {/* Escalation & Directorate Context */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -68,7 +68,10 @@ router.post('/materials/upload', canContribute, upload.single('file'), knowledge
 
 // Insights & Ticket Contextual Deflection
 router.get('/insights', knowledgeBaseController.getKnowledgeInsights);
-router.get('/suggestions/tickets/:ticketId', knowledgeBaseController.getTicketSuggestions);
+// Suggested solutions draw on past tickets, so they need ticket access.
+const canViewTickets = requirePermission('tickets.view');
+router.get('/suggestions/tickets/:ticketId', canViewTickets, knowledgeBaseController.getTicketSuggestions);
+router.post('/suggestions/tickets/:ticketId/feedback', canViewTickets, knowledgeBaseController.recordSuggestionFeedback);
 router.post('/articles/:id/rate', knowledgeBaseController.rateArticle);
 
 // ── STRICTLY ADMINISTRATOR ONLY (Requirement 3) ───────────────

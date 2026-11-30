@@ -66,5 +66,9 @@ export const knowledgeBaseService = {
 
   getTicketSuggestions(ticketId) {
     return api.get(`/knowledge-base/suggestions/tickets/${ticketId}`);
+  },
+
+  sendSuggestionFeedback(ticketId, payload) {
+    return api.post(`/knowledge-base/suggestions/tickets/${ticketId}/feedback`, payload);
   }
 };

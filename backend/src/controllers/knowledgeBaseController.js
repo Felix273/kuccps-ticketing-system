@@ -3,6 +3,7 @@ const path = require('path');
 const { uploadDir, resolveUploadPath, removeUploadFile } = require('../services/uploadStorage');
 const { parseDelimitedValues } = require('../services/normalizedValues');
 const prisma = require('../lib/prisma');
+const ticketSuggestionService = require('../services/ticketSuggestionService');
 const { userHasPermission } = require('../services/accessControlService');
 const { notifyPermissionHolders } = require('../services/notificationService');
 
@@ -133,33 +134,6 @@ function getTerms(value) {
 
 function average(values) {
   return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
-}
-
-function inferPriority(ticket) {
-  const text = `${ticket.subject || ''} ${ticket.description || ''}`.toLowerCase();
-  const criticalSignals = ['all users', 'entire office', 'system down', 'cannot login', 'outage', 'breach', 'security incident', 'production', 'urgent'];
-  const highSignals = ['many users', 'deadline', 'payment', 'portal', 'network down', 'email down', 'blocked'];
-
-  if (criticalSignals.some(signal => text.includes(signal))) return 'Critical';
-  if (highSignals.some(signal => text.includes(signal))) return 'High';
-  if (text.length < 80) return 'Medium';
-  return ticket.priority || 'Medium';
-}
-
-function getMissingInfo(ticket) {
-  const text = `${ticket.subject || ''} ${ticket.description || ''}`.toLowerCase();
-  const missing = [];
-
-  if (!/(office|room|floor|building|location|desk|branch|station)/i.test(text)) {
-    missing.push('Requester location or office is not clear.');
-  }
-  if (!/(error|screenshot|message|code|failed|warning|prompt)/i.test(text)) {
-    missing.push('Exact error message or screenshot is not included.');
-  }
-  if (!/(asset|tag|serial|ip|device|model|laptop|printer|desktop)/i.test(text)) {
-    missing.push('Affected device, asset tag, IP address, or serial number may be needed.');
-  }
-  return missing;
 }
 
 // ── 1. GET ARTICLES (Search with Telemetry & Device Filter) ───
@@ -658,6 +632,15 @@ exports.uploadArticleMaterial = async (req, res) => {
     const isText = mimeType.startsWith('text/') || /\.(md|txt|csv|json|log)$/i.test(originalName);
     if (isText) {
       extractedText = (await fs.promises.readFile(req.file.path, 'utf-8')).slice(0, 10000);
+    } else if (/\.docx$/i.test(originalName)) {
+      // Word documents: store their text so they can be searched and suggested.
+      try {
+        const mammoth = require('mammoth');
+        const { value } = await mammoth.extractRawText({ path: req.file.path });
+        extractedText = String(value || '').trim().slice(0, 20000);
+      } catch (error) {
+        console.warn('Could not extract text from uploaded document:', error.message);
+      }
     }
 
     const resolvedTitle = title || originalName.replace(/\.[^/.]+$/, '');
@@ -857,58 +840,28 @@ exports.getKnowledgeInsights = async (req, res) => {
 
 exports.getTicketSuggestions = async (req, res) => {
   try {
-    const ticket = await prisma.ticket.findUnique({
-      where: { id: req.params.ticketId },
-      select: {
-        id: true,
-        ticketNumber: true,
-        subject: true,
-        description: true,
-        category: true,
-        priority: true,
-        status: true,
-        createdAt: true
-      }
-    });
-    if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
-
-    const articles = await prisma.knowledgeArticle.findMany({ 
-      where: { status: 'published', isArchived: false },
-      include: articleRelations
-    });
-
-    const terms = getTerms(`${ticket.subject} ${ticket.description}`);
-    const scoredArticles = serializeArticles(articles)
-      .map(article => {
-        const text = `${article.title} ${article.symptoms || ''} ${article.affectedDevices || ''} ${article.tags || ''}`.toLowerCase();
-        const score = terms.reduce((acc, t) => acc + (text.includes(t) ? 2 : 0), 0) + (article.category === ticket.category ? 3 : 0);
-        return { ...article, score };
-      })
-      .filter(a => a.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3);
-
-    res.json({
-      success: true,
-      suggestions: {
-        summary: `Found ${scoredArticles.length} relevant standard fix(es) for ticket #${ticket.ticketNumber}`,
-        recommendedActions: [
-          'Verify requester symptoms match the affected hardware/software checklist.',
-          'Execute the step-by-step resolution from the top matching SOP.',
-          'If symptoms persist after procedure, escalate to Senior Support Engineer.'
-        ],
-        missingInfo: getMissingInfo(ticket),
-        priorityAssessment: {
-          current: ticket.priority,
-          suggested: inferPriority(ticket),
-          shouldReview: ticket.priority !== inferPriority(ticket)
-        },
-        articles: scoredArticles
-      }
-    });
+    const suggestions = await ticketSuggestionService.getTicketSuggestions(req.params.ticketId, req.user?.id);
+    if (!suggestions) return res.status(404).json({ success: false, message: 'Ticket not found' });
+    res.json({ success: true, suggestions });
   } catch (error) {
     console.error('Ticket suggestions error:', error);
     res.status(500).json({ success: false, message: 'Failed to generate ticket suggestions' });
+  }
+};
+
+exports.recordSuggestionFeedback = async (req, res) => {
+  try {
+    const { sourceType, sourceId, helpful } = req.body || {};
+    if (!['ticket', 'article'].includes(sourceType) || typeof sourceId !== 'string' || !sourceId || sourceId.length > 64 || typeof helpful !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'sourceType, sourceId and helpful are required' });
+    }
+    const ticket = await prisma.ticket.findUnique({ where: { id: req.params.ticketId }, select: { id: true } });
+    if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
+    await ticketSuggestionService.recordSuggestionFeedback({ ticketId: ticket.id, userId: req.user.id, sourceType, sourceId, helpful });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Suggestion feedback error:', error);
+    res.status(500).json({ success: false, message: 'Failed to save feedback' });
   }
 };
 

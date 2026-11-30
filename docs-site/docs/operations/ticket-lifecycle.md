@@ -121,6 +121,21 @@ Each ticket's **Audit Trail** tab shows its full history, oldest first. Every en
 
 The resolution record (notes, effectiveness, reusable, recommendations, time on hold) is shown under the timeline.
 
+## Suggested solutions
+
+The **Suggested Solutions** panel in the ticket window shows officers how similar problems were fixed before. It runs entirely on the KUCCPS server; no ticket data is sent to any outside service.
+
+- **Sources:** resolution notes of closed tickets, and published knowledge-base articles (including the text of uploaded Word, text and CSV documents).
+- **Matching:** works on meaning, not exact words. Common IT terms are treated as the same thing (for example *beamer* = *projector*, *wireless* = *Wi-Fi*, *log in* = *sign in*). Quoted email history, greetings and ticket numbers are ignored.
+- **Ranking:** proven fixes come first: the officer's effectiveness rating, the requester's star rating, the *reusable* flag and officers' *Helpful?* votes all raise or lower a fix. Fixes that did not work (requester rated 2★ or below, or the officer rated them 2/5 or below) are shown last, with a warning.
+- **Confidence:** each fix is labelled *Strong*, *Possible* or *Weak* match, with the topics it matched on.
+- **Actions:** *Add to reply* puts the steps into the reply box for editing; *Copy steps*; *View document* previews an uploaded guide; *Helpful?* votes improve future suggestions.
+- **Next steps** come from the best matching fix, or a standard checklist for the type of issue when nothing has been solved before.
+- **Ask the requester** lists details missing for this type of issue; *Ask in reply* writes the question for you.
+- **Priority check** and **related open tickets**: when several open tickets from the last 72 hours describe the same problem, the panel flags a possible wider incident; a matching open ticket from the same requester is flagged as a possible duplicate.
+
+Every resolution note becomes a future suggestion within a minute of the ticket being closed, so clear, step-by-step resolution notes make the panel more useful.
+
 ## Internal notes
 
 Internal notes are stored in the `Comment` table with `isInternal = true`, alongside the ticket's email conversation.
