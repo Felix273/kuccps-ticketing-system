@@ -36,5 +36,5 @@ test('the officer alert never becomes a ticket when it reaches the support mailb
   const headers = new Map([['x-kuccps-alert', 'officer-notification']]);
   assert.equal(isAutomatedMessage({ headers }, 'someone.else@kuccps.ac.ke', new Set()), true);
   const human = new Map();
-  assert.equal(isAutomatedMessage({ headers: human }, 'jane@kuccps.ac.ke', new Set(['itsupport@kuccps.ac.ke'])), false);
+  assert.equal(isAutomatedMessage({ headers: human }, 'jane@kuccps.ac.ke', new Set(['support@kuccps.ac.ke'])), false);
 });

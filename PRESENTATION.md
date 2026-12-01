@@ -234,14 +234,14 @@ This presentation document is designed for presenting the **KUCCPS IT Ticketing 
 
 #### **Thank You!**
 **KUCCPS ICT Team**
-*Email: itsupport@kuccps.ac.ke*
+*Email: support@kuccps.ac.ke*
 
 ---
 
 ## Appendix: Frequently Asked Questions (FAQ) for Management
 
 1. **How do non-technical users log tickets?**
-   - Users can create tickets through their Gmail interface using the Google Workspace Add-on, or send an email to `itsupport@kuccps.ac.ke`, or access the Web Intake Portal.
+   - Users can create tickets through their Gmail interface using the Google Workspace Add-on, or send an email to `support@kuccps.ac.ke`, or access the Web Intake Portal.
 2. **What happens if Active Directory is unavailable?**
    - The system supports local JWT fallback authentication for administrative users, ensuring uninterrupted service.
 3. **Is ticket data auditable?**

@@ -70,7 +70,7 @@ const sec1Y = 152;
 doc.fillColor(PRIMARY).fontSize(10.5).font('Helvetica-Bold').text('1.0 Background & Practical Purpose', 45, sec1Y);
 doc.strokeColor(LINE_COLOR).lineWidth(0.8).moveTo(45, sec1Y + 14).lineTo(550, sec1Y + 14).stroke();
 
-const sec1Text = 'Historically, internal IT support at KUCCPS has relied on informal channels: staff walking into the server room, direct phone calls, untracked WhatsApp messages, and direct personal emails to ICT staff. During busy placement processing periods, requests easily get lost, recurring printer and network issues are not tracked systematically, and there is no audit trail against the Service Charter.\n\nThe upgraded system provides a simple, structured channel. All requests are sent to itsupport@kuccps.ac.ke or submitted through the Google Workspace button. The system connects directly to Active Directory to identify the requester and their Directorate, assigns tracking numbers, alerts officers on overdue deadlines, and prompts users for a quick 1-click satisfaction rating upon ticket resolution.';
+const sec1Text = 'Historically, internal IT support at KUCCPS has relied on informal channels: staff walking into the server room, direct phone calls, untracked WhatsApp messages, and direct personal emails to ICT staff. During busy placement processing periods, requests easily get lost, recurring printer and network issues are not tracked systematically, and there is no audit trail against the Service Charter.\n\nThe upgraded system provides a simple, structured channel. All requests are sent to support@kuccps.ac.ke or submitted through the Google Workspace button. The system connects directly to Active Directory to identify the requester and their Directorate, assigns tracking numbers, alerts officers on overdue deadlines, and prompts users for a quick 1-click satisfaction rating upon ticket resolution.';
 
 doc.fillColor(TEXT_DARK).fontSize(8).font('Helvetica').text(sec1Text, 45, sec1Y + 20, { width: 505, align: 'justify', lineGap: 2 });
 
@@ -88,12 +88,12 @@ const phases = [
   {
     title: 'Phase 2: Pilot Rollout — Placement Coordination & Corporate Services (Week 2)',
     lead: 'Lead: Support Specialists & Directorate Focal Persons',
-    desc: 'Deploy live to Placement Coordination (high workload, dual-monitor workstations) and Corporate Services (HR, Finance, Admin). Staff begin routing all issues through itsupport@kuccps.ac.ke. Helpdesk monitors resolution times against the Service Charter.'
+    desc: 'Deploy live to Placement Coordination (high workload, dual-monitor workstations) and Corporate Services (HR, Finance, Admin). Staff begin routing all issues through support@kuccps.ac.ke. Helpdesk monitors resolution times against the Service Charter.'
   },
   {
     title: 'Phase 3: Full Cutover & Sensitization (Week 3)',
     lead: 'Lead: Project Team & Executive Management',
-    desc: 'Issue an internal circular signed by Management advising all staff that itsupport@kuccps.ac.ke is the official channel. Automatically push the Google Workspace Add-on to staff Gmail. Politely redirect informal WhatsApp and walk-in requests into official tickets.'
+    desc: 'Issue an internal circular signed by Management advising all staff that support@kuccps.ac.ke is the official channel. Automatically push the Google Workspace Add-on to staff Gmail. Politely redirect informal WhatsApp and walk-in requests into official tickets.'
   },
   {
     title: 'Phase 4: Routine Operations & Monthly Review (Ongoing)',

@@ -194,7 +194,7 @@ async function sendEmail(to, templateType, data) {
       YEAR: ['year', new Date().getFullYear().toString()],
       ORGANIZATION_NAME: ['organizationName', settings.organizationName || 'KUCCPS IT Support'],
       EMAIL_FROM_NAME: ['emailFromName', settings.emailFromName || 'KUCCPS IT Support'],
-      SUPPORT_EMAIL: ['supportEmail', settings.supportEmail || 'itsupport@kuccps.ac.ke'],
+      SUPPORT_EMAIL: ['supportEmail', settings.supportEmail || 'support@kuccps.ac.ke'],
       NOREPLY_EMAIL: ['noreplyEmail', settings.noreplyEmail || settings.supportEmail || 'noreply@kuccps.ac.ke']
     };
     const subjectReplacements = {};

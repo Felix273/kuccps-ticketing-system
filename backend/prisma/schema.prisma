@@ -228,7 +228,7 @@ model SystemSettings {
   primaryColor   String @default("#911414")
   secondaryColor String @default("#d20001")
 
-  supportEmail  String @default("itsupport@kuccps.ac.ke")
+  supportEmail  String @default("support@kuccps.ac.ke")
   noreplyEmail  String @default("noreply@kuccps.ac.ke")
   emailFromName String @default("KUCCPS IT Support")
 

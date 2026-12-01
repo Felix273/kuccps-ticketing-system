@@ -30,7 +30,7 @@ This guide covers setting up the Google Workspace Add-on for development and tes
 |----------|-------|-------------|
 | `API_URL` | `https://api.example.ac.ke/api` | HTTPS backend API base URL |
 | `BACKEND_API_KEY` | Same value as backend `PUBLIC_TICKET_API_KEY` | Authentication key; store only in Script Properties |
-| `SUPPORT_EMAIL` | `itsupport@kuccps.ac.ke` | Support email address |
+| `SUPPORT_EMAIL` | `support@kuccps.ac.ke` | Support email address |
 
 The add-on appends `/public/tickets` to `API_URL`. For production, use the public HTTPS
 API base ending in `/api`. Never put the API key in `Code.gs` or a frontend `VITE_*`

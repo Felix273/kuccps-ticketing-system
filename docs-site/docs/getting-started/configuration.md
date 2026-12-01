@@ -155,7 +155,7 @@ Use `/api` with a same-origin reverse proxy, or an HTTPS API URL such as
 | `EMAIL_USER` | SMTP username | Conditional | — |
 | `EMAIL_PASSWORD` | SMTP password | Conditional | — |
 | `EMAIL_FROM` | Sender display name | No | `KUCCPS IT Support` |
-| `SUPPORT_EMAIL` | Support mailbox | No | `itsupport@kuccps.ac.ke` |
+| `SUPPORT_EMAIL` | Support mailbox | No | `support@kuccps.ac.ke` |
 | `IMAP_HOST` | IMAP server host | Conditional | `imap.gmail.com` |
 | `IMAP_PORT` | IMAP server port | Conditional | `993` |
 | `IMAP_USER` | IMAP username | Conditional | — |

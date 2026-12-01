@@ -47,10 +47,10 @@ SMTP settings are stored in `SystemSettings` and can be updated via `/api/settin
 
 ```env
 EMAIL_SERVICE=gmail
-EMAIL_USER=itsupport@kuccps.ac.ke
+EMAIL_USER=support@kuccps.ac.ke
 EMAIL_PASSWORD=app-password
-EMAIL_FROM="KUCCPS IT Support <itsupport@kuccps.ac.ke>"
-SUPPORT_EMAIL=itsupport@kuccps.ac.ke
+EMAIL_FROM="KUCCPS IT Support <support@kuccps.ac.ke>"
+SUPPORT_EMAIL=support@kuccps.ac.ke
 ```
 
 ## Inbound Email Monitoring (IMAP)
@@ -68,7 +68,7 @@ SUPPORT_EMAIL=itsupport@kuccps.ac.ke
 ```env
 IMAP_HOST=imap.gmail.com
 IMAP_PORT=993
-IMAP_USER=itsupport@kuccps.ac.ke
+IMAP_USER=support@kuccps.ac.ke
 IMAP_PASSWORD=app-password
 IMAP_TLS=true
 IMAP_POLL_INTERVAL=5

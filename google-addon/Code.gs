@@ -5,7 +5,7 @@
 
 const DEFAULT_CONFIG = {
   API_URL: '',
-  SUPPORT_EMAIL: 'itsupport@kuccps.ac.ke',
+  SUPPORT_EMAIL: 'support@kuccps.ac.ke',
   BACKEND_API_KEY: ''
 };
 

@@ -72,11 +72,11 @@ test('ICT access is granted by whole-word department/OU match or the configured 
 });
 
 test('inbound auto-replies, bounces and self-sent mail are ignored', () => {
-  const own = new Set(['itsupport@kuccps.ac.ke']);
+  const own = new Set(['support@kuccps.ac.ke']);
   assert.equal(isAutomatedMessage({ headers: headers({ 'auto-submitted': 'auto-replied' }) }, 'user@x.org', own), true);
   assert.equal(isAutomatedMessage({ headers: headers({ precedence: 'bulk' }) }, 'user@x.org', own), true);
   assert.equal(isAutomatedMessage({ headers: headers() }, 'mailer-daemon@x.org', own), true);
-  assert.equal(isAutomatedMessage({ headers: headers() }, 'itsupport@kuccps.ac.ke', own), true);
+  assert.equal(isAutomatedMessage({ headers: headers() }, 'support@kuccps.ac.ke', own), true);
   assert.equal(isAutomatedMessage({ headers: headers({ 'auto-submitted': 'no' }) }, 'user@x.org', own), false);
 });
 

@@ -113,7 +113,7 @@ Store these values in **Apps Script > Project Settings > Script Properties**:
 |----------|-------|---------|
 | `API_URL` | `https://api.example.ac.ke/api` | Backend API base URL |
 | `BACKEND_API_KEY` | Your public ticket API key | Authentication |
-| `SUPPORT_EMAIL` | `itsupport@kuccps.ac.ke` | Support mailbox |
+| `SUPPORT_EMAIL` | `support@kuccps.ac.ke` | Support mailbox |
 
 ## Setup Function
 
@@ -124,7 +124,7 @@ function setupProductionProperties() {
   const properties = PropertiesService.getScriptProperties();
   properties.setProperty('API_URL', 'https://api.example.ac.ke/api');
   properties.setProperty('BACKEND_API_KEY', 'your-api-key-here');
-  properties.setProperty('SUPPORT_EMAIL', 'itsupport@kuccps.ac.ke');
+  properties.setProperty('SUPPORT_EMAIL', 'support@kuccps.ac.ke');
 }
 ```
 

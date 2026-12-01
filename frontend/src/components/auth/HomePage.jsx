@@ -107,10 +107,10 @@ export const HomePage = ({ onGetStarted }) => {
                   To submit an ICT support request, simply send an email to:
                 </p>
                 <a
-                  href="mailto:itsupport@kuccps.ac.ke"
+                  href="mailto:support@kuccps.ac.ke"
                   className="inline-flex items-center gap-2 text-sm font-bold text-[#990024] hover:text-[#7a001d] bg-white px-3.5 py-2 rounded-lg border border-[#f0cacf] shadow-sm transition-colors"
                 >
-                  <span>itsupport@kuccps.ac.ke</span>
+                  <span>support@kuccps.ac.ke</span>
                   <ArrowRight className="w-4 h-4" />
                 </a>
               </div>

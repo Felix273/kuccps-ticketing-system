@@ -38,7 +38,7 @@ Default settings are created if none exist:
 | `organizationCode` | KUCCPS |
 | `primaryColor` | #911414 |
 | `secondaryColor` | #d20001 |
-| `supportEmail` | itsupport@kuccps.ac.ke |
+| `supportEmail` | support@kuccps.ac.ke |
 | `noreplyEmail` | noreply@kuccps.ac.ke |
 | `emailFromName` | KUCCPS IT Support |
 | `ticketNumberPrefix` | TICK |

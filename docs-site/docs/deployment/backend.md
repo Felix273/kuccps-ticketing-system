@@ -24,12 +24,12 @@ REQUIRE_PUBLIC_TICKET_API_KEY=true
 FRONTEND_URL=https://ticketing.kuccps.ac.ke
 CORS_ORIGINS=https://ticketing.kuccps.ac.ke
 EMAIL_SERVICE=gmail
-EMAIL_USER=itsupport@kuccps.ac.ke
+EMAIL_USER=support@kuccps.ac.ke
 EMAIL_PASSWORD=<app-password>
-SUPPORT_EMAIL=itsupport@kuccps.ac.ke
+SUPPORT_EMAIL=support@kuccps.ac.ke
 IMAP_HOST=imap.gmail.com
 IMAP_PORT=993
-IMAP_USER=itsupport@kuccps.ac.ke
+IMAP_USER=support@kuccps.ac.ke
 IMAP_PASSWORD=<app-password>
 ```
 
