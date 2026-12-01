@@ -42,7 +42,9 @@ function useDebouncedValue(value, delayMs = 300) {
 export const TicketsView = ({
   refreshKey = 0,
   dashboardFilter,
-  onClearDashboardFilter
+  onClearDashboardFilter,
+  openTicketNumber,
+  onTicketLinkHandled
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -63,6 +65,22 @@ export const TicketsView = ({
   const { users = [] } = useUsers();
   const currentUser = authService.getCurrentUser();
   const debouncedSearch = useDebouncedValue(searchQuery.trim());
+
+  // Opened from a ticket link in an alert email: load that ticket and show it.
+  useEffect(() => {
+    if (!openTicketNumber) return undefined;
+    let active = true;
+    ticketService.getById(encodeURIComponent(openTicketNumber))
+      .then(response => {
+        if (!active) return;
+        if (response?.success && response.ticket) setViewingTicket(response.ticket);
+        else toast.error(`Ticket ${openTicketNumber} was not found.`);
+      })
+      .catch(() => { if (active) toast.error(`Ticket ${openTicketNumber} could not be opened.`); })
+      .finally(() => { if (active) onTicketLinkHandled?.(); });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTicketNumber]);
 
   // Filters shared by the list request and the export (everything except page/segment).
   const filterParams = useMemo(() => {

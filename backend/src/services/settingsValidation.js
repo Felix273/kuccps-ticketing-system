@@ -44,6 +44,15 @@ const email = ({ required = false } = {}) => (value, field) => {
   return cleaned.toLowerCase();
 };
 
+// Comma-separated list of email addresses (stored normalised, null when empty).
+const emailList = (value, field) => {
+  const cleaned = text(1000)(value, field);
+  if (cleaned === null) return null;
+  const emails = cleaned.split(/[,;\s]+/).map(item => item.trim().toLowerCase()).filter(Boolean);
+  if (emails.some(item => !EMAIL.test(item))) throw new Error(field + ' must be a comma-separated list of email addresses');
+  return emails.join(', ');
+};
+
 const color = (value, field) => {
   if (typeof value !== 'string' || !HEX_COLOR.test(value.trim())) {
     throw new Error(`${field} must be a hex colour such as #911414`);
@@ -166,13 +175,8 @@ const FIELD_RULES = {
   },
   reopenWindowDays: int(1, 90),
   slaWarningPercent: int(10, 99),
-  escalationEmails: (value, field) => {
-    const cleaned = text(1000)(value, field);
-    if (cleaned === null) return null;
-    const emails = cleaned.split(/[,;\s]+/).map(item => item.trim().toLowerCase()).filter(Boolean);
-    if (emails.some(item => !EMAIL.test(item))) throw new Error(field + ' must be a comma-separated list of email addresses');
-    return emails.join(', ');
-  },
+  escalationEmails: emailList,
+  newTicketAlertEmails: emailList,
   emailTestMode: bool,
   emailTestAddress: email()
 };
@@ -181,7 +185,7 @@ const FIELD_RULES = {
 const NULLABLE = new Set([
   'logoUrl', 'faviconUrl', 'smtpUser', 'imapUser', 'ldapUrl', 'ldapBaseDn', 'ldapUserDnPrefix',
   'ldapBindDn', 'ldapDomain', 'ldapUserSearchBase', 'ldapUserFilter', 'ldapDirectorateSearchBase',
-  'ldapDirectorateFilter', 'ldapIctGroupDn', 'ldapIctUserFilter', 'googleAddonApiUrl', 'maintenanceMessage', 'escalationEmails', 'emailTestAddress'
+  'ldapDirectorateFilter', 'ldapIctGroupDn', 'ldapIctUserFilter', 'googleAddonApiUrl', 'maintenanceMessage', 'escalationEmails', 'newTicketAlertEmails', 'emailTestAddress'
 ]);
 
 function validateSettingsUpdate(body) {

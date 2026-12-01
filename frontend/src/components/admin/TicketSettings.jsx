@@ -150,6 +150,18 @@ const TicketSettings = () => {
           />
           <p className="mt-1 text-xs text-gray-500">When a ticket exceeds its SLA it is escalated to all administrators, the assigned officer and these addresses.</p>
         </div>
+        <div className="mt-4">
+          <label className="block text-sm font-medium mb-1">New ticket alert addresses</label>
+          <input
+            type="text"
+            placeholder="e.g. ict.team@kuccps.ac.ke"
+            value={settings.newTicketAlertEmails || ''}
+            onChange={(e) => setSettings(prev => ({...prev, newTicketAlertEmails: e.target.value}))}
+            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500"
+            disabled={saving}
+          />
+          <p className="mt-1 text-xs text-gray-500">Every new ticket is emailed to these addresses (for example a shared ICT mailbox), with its details and an Open ticket link. ICT officers are also emailed if their New Tickets alert is on. Do not enter the support mailbox that receives requester emails.</p>
+        </div>
       </div>
 
       <div>

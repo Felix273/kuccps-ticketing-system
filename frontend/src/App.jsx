@@ -16,11 +16,28 @@ import { accessControlService } from './services/accessControlService';
 import { useIdleLogout } from './hooks/useIdleLogout';
 import { can, SCREENS } from './utils/permissions';
 
+// A ticket link from an alert email (/?ticket=TICK-...). It is kept for this browser tab
+// until the officer has signed in, then the ticket opens.
+const PENDING_TICKET_KEY = 'pendingTicketLink';
+function readTicketLink() {
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = (params.get('ticket') || '').trim().slice(0, 64);
+  if (fromUrl) {
+    sessionStorage.setItem(PENDING_TICKET_KEY, fromUrl);
+    params.delete('ticket');
+    const query = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  }
+  return sessionStorage.getItem(PENDING_TICKET_KEY) || null;
+}
+
 function App() {
   // The session is an httpOnly cookie; the cached profile only drives the initial UI and is
   // confirmed with the server below.
   const initialUser = authService.getCurrentUser();
-  const [showHomePage, setShowHomePage] = useState(!initialUser);
+  const [pendingTicket, setPendingTicket] = useState(readTicketLink);
+  // A ticket link goes straight to sign-in rather than the welcome page.
+  const [showHomePage, setShowHomePage] = useState(!initialUser && !pendingTicket);
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(initialUser));
   const [currentUser, setCurrentUser] = useState(initialUser);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -111,7 +128,13 @@ function App() {
     return result;
   };
 
+  const clearPendingTicket = () => {
+    sessionStorage.removeItem(PENDING_TICKET_KEY);
+    setPendingTicket(null);
+  };
+
   const handleLogout = () => {
+    clearPendingTicket();
     setAccessLoaded(false);
     authService.logout();
     setCurrentUser(null);
@@ -120,7 +143,22 @@ function App() {
   };
 
   const allowedScreens = SCREENS.filter(screen => can(currentUser, ...screen.permissions)).map(screen => screen.id);
-  const activeTab = allowedScreens.includes(selectedTab) ? selectedTab : allowedScreens[0];
+  const canOpenTicketLink = Boolean(pendingTicket) && allowedScreens.includes('tickets');
+  const activeTab = canOpenTicketLink
+    ? 'tickets'
+    : allowedScreens.includes(selectedTab) ? selectedTab : allowedScreens[0];
+
+  // Once signed in, a ticket link opens on the Tickets screen; without ticket access it is dropped.
+  useEffect(() => {
+    if (!pendingTicket || !isAuthenticated || !accessLoaded) return;
+    if (allowedScreens.includes('tickets')) {
+      setActiveTab('tickets');
+    } else {
+      clearPendingTicket();
+      toast.error('Your account cannot view tickets.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingTicket, isAuthenticated, accessLoaded]);
 
   useIdleLogout(isAuthenticated, () => {
     handleLogout();
@@ -142,6 +180,7 @@ function App() {
         <LoginPage
           onLogin={handleLogin}
           onBack={() => setShowHomePage(true)}
+          notice={pendingTicket ? `Sign in to open ticket ${pendingTicket}.` : null}
         />
         <Toaster position="top-right" toastOptions={{ className: "font-mono text-xs border border-zinc-200 bg-white text-zinc-900 shadow-lg rounded-lg p-3", duration: 3500 }} />
       </>
@@ -199,6 +238,8 @@ function App() {
               refreshKey={refreshKey}
               dashboardFilter={dashboardTicketFilter}
               onClearDashboardFilter={() => setDashboardTicketFilter(null)}
+              openTicketNumber={canOpenTicketLink ? pendingTicket : null}
+              onTicketLinkHandled={clearPendingTicket}
             />
           )}
           {activeTab === 'departments' && (

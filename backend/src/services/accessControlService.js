@@ -165,7 +165,8 @@ const SETTINGS_FIELD_SECTIONS = {
   allowedFileTypes: 'tickets',
   reopenWindowDays: 'tickets',
   slaWarningPercent: 'tickets',
-  escalationEmails: 'tickets'
+  escalationEmails: 'tickets',
+  newTicketAlertEmails: 'tickets'
 };
 
 async function getPermissionsForUser(userId, client = prisma) {

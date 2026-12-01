@@ -171,6 +171,7 @@ module.exports = {
   calculateSatisfactionRate,
   createCsatLinks,
   ensureWorkingCsatLinks,
+  getPublicAppUrl,
   removeLegacyCsatSection,
   renderCsatLinks,
   verifyCsatToken

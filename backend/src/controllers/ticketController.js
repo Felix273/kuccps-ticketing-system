@@ -1,6 +1,6 @@
 const { resolveUploadPath, removeUploadFile } = require('../services/uploadStorage');
 const { sendEmail, sendTicketReply } = require('../services/emailService');
-const { createTicketNotification, notifyPermissionHolders } = require('../services/notificationService');
+const { createTicketNotification, notifyNewTicket, notifyPermissionHolders } = require('../services/notificationService');
 const { auditLog } = require('../middleware/security');
 const {
   ACTIVE_TICKET_STATUSES,
@@ -157,13 +157,8 @@ if (priority && !normalizedPriority) {
       note: `Received via Google Workspace/public intake${expectedResolution ? `; expected resolution ${expectedResolution}` : ''}`
     });
     // Alert the service desk that a new ticket is waiting in the queue.
-    await notifyPermissionHolders({
-      permission: 'tickets.work',
-      ticket,
-      type: 'new_ticket',
-      title: 'New ticket in the queue',
-      message: `${ticket.ticketNumber}: ${ticket.subject}\nFrom: ${email} · ${ticket.category} · ${ticket.priority}${expectedResolution ? `\nExpected resolution: ${expectedResolution}` : ''}`
-    }).catch(error => auditLog('ticket.new_ticket_alert_failed', { requestId: req.id, error: error.message }));
+    await notifyNewTicket(ticket, { requesterName: name, expectedResolution, source: 'web' })
+      .catch(error => auditLog('ticket.new_ticket_alert_failed', { requestId: req.id, error: error.message }));
     try {
       const emailResult = await sendEmail(email, 'ticketCreated', { ...ticket, expectedResolution });
       if (emailResult.success && emailResult.messageId) {
@@ -523,8 +518,9 @@ exports.getWorkload = async (req, res) => {
 exports.getTicketById = async (req, res) => {
   try {
     const { id } = req.params;
-    const ticket = await prisma.ticket.findUnique({
-      where: { id },
+    // Accepts the ticket's id or its ticket number (links in alert emails use the number).
+    const ticket = await prisma.ticket.findFirst({
+      where: { OR: [{ id }, { ticketNumber: String(id).toUpperCase() }] },
       include: {
         department: true,
         assignedTo: { select: { id: true, name: true, email: true } },

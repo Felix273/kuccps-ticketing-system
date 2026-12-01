@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, User, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
 
-export const LoginPage = ({ onLogin, onBack }) => {
+export const LoginPage = ({ onLogin, onBack, notice }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -83,6 +83,13 @@ export const LoginPage = ({ onLogin, onBack }) => {
             Please sign-in to your account
           </p>
         </div>
+
+        {/* Opened from a ticket link in an alert email */}
+        {notice && !error && (
+          <div className="mb-5 p-3 bg-zinc-50 border border-zinc-200 text-zinc-700 rounded-lg text-xs text-center">
+            {notice}
+          </div>
+        )}
 
         {/* Error Alert */}
         {error && (

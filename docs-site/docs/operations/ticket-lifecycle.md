@@ -106,6 +106,19 @@ Every alert appears in the bell. It is also emailed when the officer's matching 
 
 The escalation email recipients in *Settings → Service Desk* (for example the Head of ICT) are always emailed when a ticket exceeds its SLA.
 
+### New ticket alert email
+
+Every new ticket, whether it comes from the Google Workspace add-on or from an email to the support mailbox, triggers an alert email to:
+
+- every ICT officer who can work tickets and has the **New Tickets** alert on, and
+- the **New ticket alert addresses** in *Settings → Service Desk* (for example a shared ICT mailbox). These are always emailed.
+
+Each address receives the alert once. The email shows the ticket number, subject, requester, directorate, category, priority, resolution due date, how it was received and the full description, with an **Open ticket** button. The button opens the ticket in the service desk; an officer who is not signed in signs in first and then lands on that ticket.
+
+All officer alerts (assignments, replies, escalations) carry the same **Open ticket** button. The links use the address in the backend's `PUBLIC_APP_URL` setting, so it must be the address officers use (for example `https://192.168.16.80`).
+
+Alert emails are marked as automatic, so the email intake never turns them into tickets, even if one reaches the support mailbox. Do not use the support mailbox itself as a new ticket alert address.
+
 ## Activity log
 
 Each ticket's **Audit Trail** tab shows its full history, oldest first. Every entry records who acted (officer name, requester, or *SLA monitor*), when, and any note. Events recorded:
@@ -161,6 +174,7 @@ Local and test environments point at a test mail server (SMTP `127.0.0.1:3025`, 
 3. Save, then open **Alerts** in the sidebar, click **Send Test Email**, and confirm it arrives in a real inbox.
 4. Send an email to the support mailbox from a staff account and confirm a ticket is created and the acknowledgement arrives.
 5. Make sure **Test Mode** is off, so requesters receive their emails.
+6. Set the backend `PUBLIC_APP_URL` to the address officers open the system on, so **Open ticket** links in alert emails work, and enter the shared ICT mailbox under **New ticket alert addresses** (*Settings → Service Desk*).
 
 Passwords are stored encrypted and never shown again after saving.
 

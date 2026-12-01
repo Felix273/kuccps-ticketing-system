@@ -340,6 +340,8 @@ function getEmailBody(parsed) {
 // Auto-replies, bounces and list mail must never open tickets or trigger
 // confirmations, otherwise two auto-responders can loop indefinitely.
 function isAutomatedMessage(parsed, from, ownAddresses) {
+  // The service desk's own officer alerts (see notificationService) are never tickets.
+  if (parsed.headers?.has('x-kuccps-alert')) return true;
   const autoSubmitted = String(parsed.headers?.get('auto-submitted') || '').toLowerCase();
   if (autoSubmitted && autoSubmitted !== 'no') return true;
   const precedence = String(parsed.headers?.get('precedence') || '').toLowerCase();
@@ -554,13 +556,9 @@ async function processIncomingEmail(emailData) {
     }
 
     // Alert the service desk that a new ticket is waiting in the queue.
-    await require('./notificationService').notifyPermissionHolders({
-      permission: 'tickets.work',
-      ticket: newTicket,
-      type: 'new_ticket',
-      title: 'New ticket in the queue',
-      message: `${newTicket.ticketNumber}: ${newTicket.subject}\nFrom: ${from} · ${newTicket.category} · ${newTicket.priority}${expectedResolution ? `\nExpected resolution: ${expectedResolution}` : ''}`
-    }).catch(error => console.error('New ticket alert failed:', error.message));
+    await require('./notificationService')
+      .notifyNewTicket(newTicket, { requesterName, expectedResolution, source: 'email' })
+      .catch(error => console.error('New ticket alert failed:', error.message));
 
     console.log(`Created new ticket ${newTicket.ticketNumber} from email`);
     return { success: true, ticketNumber: newTicket.ticketNumber, isReply: false };

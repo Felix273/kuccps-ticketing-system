@@ -287,6 +287,8 @@ model SystemSettings {
   reopenWindowDays   Int     @default(14)
   slaWarningPercent  Int     @default(75)
   escalationEmails   String?
+  // Shared mailbox(es) that receive every new-ticket alert, in addition to officers
+  newTicketAlertEmails String?
 
   // Test mode: redirect every outgoing email to a test mailbox
   emailTestMode      Boolean @default(false)
