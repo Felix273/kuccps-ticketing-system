@@ -609,6 +609,20 @@ function readStream(stream) {
 
 // Monitor the inbox: process UNSEEN messages, flag each as \Seen only after it has
 // been handled, and reconnect with backoff if the connection drops.
+// The moment email intake started for this mailbox. The first connection to a mailbox records
+// "now", so mail already sitting in it (possibly years of it) never becomes tickets or triggers
+// confirmation emails. Changing the mailbox address starts a new cut-off.
+async function getIntakeStart(mailbox) {
+  const address = String(mailbox || '').toLowerCase();
+  const settings = await prisma.systemSettings.findFirst({ select: { id: true, emailIntakeStartedAt: true, emailIntakeMailbox: true } });
+  if (!settings) throw new Error('System settings are missing');
+  if (settings.emailIntakeStartedAt && settings.emailIntakeMailbox === address) return settings.emailIntakeStartedAt;
+  const now = new Date();
+  await prisma.systemSettings.update({ where: { id: settings.id }, data: { emailIntakeStartedAt: now, emailIntakeMailbox: address } });
+  console.log(`Email intake starts now for ${address}; earlier mail in the mailbox is ignored`);
+  return now;
+}
+
 function startEmailMonitoring() {
   const rejectUnauthorized = String(process.env.IMAP_TLS_REJECT_UNAUTHORIZED || 'true').toLowerCase() !== 'false';
   const envPollMinutes = parseInt(process.env.EMAIL_POLL_INTERVAL || process.env.IMAP_POLL_INTERVAL, 10) || 5;
@@ -617,17 +631,21 @@ function startEmailMonitoring() {
   let pendingRun = false;
   let reconnectDelayMs = 5000;
   let reconnectTimer = null;
+  let intakeStartedAt = null;
 
   function processUnseen() {
-    if (!imap || imap.state !== 'authenticated') return;
+    if (!imap || imap.state !== 'authenticated' || !intakeStartedAt) return;
     if (processing) {
       pendingRun = true;
       return;
     }
     processing = true;
     const connection = imap;
+    const startedAt = intakeStartedAt;
+    // IMAP SINCE has day precision; the exact cut-off is applied per message below.
+    const startDay = new Date(startedAt.getTime() - 24 * 60 * 60 * 1000);
 
-    connection.search(['UNSEEN'], (searchError, uids) => {
+    connection.search(['UNSEEN', ['SINCE', startDay]], (searchError, uids) => {
       if (searchError || !uids?.length) {
         if (searchError) console.error('IMAP search error:', searchError.message);
         finishRun();
@@ -637,14 +655,19 @@ function startEmailMonitoring() {
       const messages = [];
       const fetch = connection.fetch(uids, { bodies: '', markSeen: false });
       fetch.on('message', msg => {
-        const message = { uid: null, body: null };
+        const message = { uid: null, date: null, body: null };
         messages.push(message);
-        msg.once('attributes', attrs => { message.uid = attrs.uid; });
+        msg.once('attributes', attrs => { message.uid = attrs.uid; message.date = attrs.date; });
         msg.on('body', stream => { message.body = readStream(stream); });
       });
       fetch.once('error', fetchError => console.error('IMAP fetch error:', fetchError.message));
       fetch.once('end', async () => {
         for (const message of messages) {
+          // Mail that was already in the mailbox before intake started is left unread and untouched.
+          if (message.date && new Date(message.date) < startedAt) {
+            await Promise.resolve(message.body).catch(() => null);
+            continue;
+          }
           try {
             const result = await processIncomingEmail(await message.body);
             if (result.success && message.uid) {
@@ -686,17 +709,26 @@ function startEmailMonitoring() {
       console.log('Inbound email is not configured; monitoring stopped');
       return;
     }
-    imap = new Imap({ ...config, tlsOptions: { rejectUnauthorized }, keepalive: true });
+    // servername (SNI) is required by Gmail/Google Workspace: without it Google answers with a
+    // placeholder self-signed certificate and the connection is refused.
+    imap = new Imap({ ...config, tlsOptions: { rejectUnauthorized, servername: config.host }, keepalive: true });
 
-    imap.once('ready', () => {
+    imap.once('ready', async () => {
       reconnectDelayMs = 5000;
+      try {
+        intakeStartedAt = await getIntakeStart(config.user);
+      } catch (error) {
+        console.error('Could not determine the email intake start time:', error.message);
+        imap.end();
+        return;
+      }
       imap.openBox('INBOX', false, openError => {
         if (openError) {
           console.error('IMAP open inbox error:', openError.message);
           imap.end();
           return;
         }
-        console.log('✓ Email monitoring connected to inbox');
+        console.log(`✓ Email monitoring connected to inbox (tickets from mail received after ${intakeStartedAt.toISOString()})`);
         processUnseen();
       });
     });

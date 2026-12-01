@@ -244,6 +244,10 @@ model SystemSettings {
   imapPassword     String?
   imapEnabled      Boolean @default(false)
   imapPollInterval Int     @default(5)
+  // Email intake only turns mail received after this moment into tickets (set when the
+  // system first connects to the mailbox in emailIntakeMailbox; older mail is left alone).
+  emailIntakeStartedAt DateTime?
+  emailIntakeMailbox   String?
 
   ldapEnabled               Boolean @default(false)
   ldapUrl                   String?
