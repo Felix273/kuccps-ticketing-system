@@ -1,496 +1,412 @@
 /**
- * KUCCPS IT Ticketing System - Google Workspace Add-on
- * Creates backend tickets and captures CSAT feedback directly from Gmail.
+ * KUCCPS IT Support - Google Workspace add-on for Gmail.
+ *
+ * Staff log ICT tickets from Gmail (optionally from the email they are reading) and rate the
+ * service once a ticket is closed. Tickets go to the KUCCPS ICT service desk.
+ *
+ * One-time setup (Apps Script editor → Project Settings → Script Properties):
+ *   API_URL          public HTTPS address of the service desk API, e.g. https://<public address>/api
+ *   BACKEND_API_KEY  the service desk's PUBLIC_TICKET_API_KEY (ask the system administrator)
+ *   SUPPORT_EMAIL    optional, defaults to support@kuccps.ac.ke
+ * Then run checkConfiguration() once from the editor to confirm the connection.
  */
 
 const DEFAULT_CONFIG = {
   API_URL: '',
-  SUPPORT_EMAIL: 'support@kuccps.ac.ke',
-  BACKEND_API_KEY: ''
+  SUPPORT_EMAIL: 'support@kuccps.ac.ke'
 };
 
-// Must match the ICT Service Charter categories used by the backend SLA timelines.
+// KUCCPS logo, served from the project's public GitHub repository (always reachable by Google).
+const ASSET_BASE = 'https://raw.githubusercontent.com/Felix273/kuccps-ticketing-system/main/google-addon/assets/';
+const LOGO_ICON = ASSET_BASE + 'kuccps-icon-128.png';
+const LOGO_BANNER = ASSET_BASE + 'kuccps-banner.png';
+const BRAND_COLOR = '#911414';
+
+// ICT Service Charter categories, spelled exactly as the service desk expects.
 const ISSUE_CATEGORIES = [
-  'Equipment Issuance',
   'Hardware Support',
   'Software Support',
-  'Provision of Information',
+  'Equipment Issuance',
   'Incident/Problem Resolution',
-  'Software Development',
-  'Information Inquiry'
+  'Information Inquiry',
+  'Provision of Information',
+  'Software Development'
+];
+const DEFAULT_CATEGORY = 'Incident/Problem Resolution';
+
+// [value sent to the service desk, label shown to staff]
+const PRIORITY_LEVELS = [
+  ['VeryHigh', 'Very High - work has stopped'],
+  ['High', 'High - work is seriously affected'],
+  ['Medium', 'Medium - work is affected'],
+  ['Low', 'Low - minor inconvenience'],
+  ['VeryLow', 'Very Low - request or question']
 ];
 
-// Urgency levels from the Service Charter SLA matrix (value, label).
-const PRIORITY_LEVELS = [
-  ['VeryHigh', 'Very High'],
-  ['High', 'High'],
-  ['Medium', 'Medium'],
-  ['Low', 'Low'],
-  ['VeryLow', 'Very Low']
-];
+// Ask for a rating only for tickets closed in the last few days.
+const CSAT_PROMPT_DAYS = 14;
+const MAX_DESCRIPTION = 10000;
+
+/* ------------------------------------------------------------------ triggers */
 
 function onHomepage() {
-  return createMainCard();
+  return buildHome_({});
 }
 
 function onGmailOpen(e) {
-  return createMainCard(e);
+  return buildHome_({ prefill: readOpenMessage_(e) });
 }
 
 function onComposeOpen() {
-  return createMainCard();
+  return buildHome_({});
 }
 
-function getConfig() {
+// The add-on's menu item ("Log an IT ticket") must return a universal action response.
+function onUniversalAction() {
+  return CardService.newUniversalActionResponseBuilder()
+    .displayAddOnCards([buildHome_({ skipCsat: true })])
+    .build();
+}
+
+// "Back" from result cards.
+function showHome() {
+  return CardService.newActionResponseBuilder()
+    .setNavigation(CardService.newNavigation().updateCard(buildHome_({ skipCsat: true })))
+    .build();
+}
+
+/* ------------------------------------------------------------------ configuration */
+
+function getConfig_() {
   const properties = PropertiesService.getScriptProperties();
-
-  let baseUrl = cleanProperty(properties.getProperty('API_URL')) || DEFAULT_CONFIG.API_URL;
-  baseUrl = baseUrl.replace(/\/public\/tickets\/?$/i, '').replace(/\/+$/, '');
-
+  const apiUrl = (clean_(properties.getProperty('API_URL')) || DEFAULT_CONFIG.API_URL)
+    .replace(/\/public\/tickets\/?$/i, '')
+    .replace(/\/+$/, '');
   return {
-    BASE_URL: baseUrl,
-    PUBLIC_TICKET_URL: baseUrl + '/public/tickets',
-    MY_TICKETS_URL: baseUrl + '/public/tickets/my-tickets',
-    CSAT_URL: baseUrl + '/public/tickets/csat',
-    SUPPORT_EMAIL: cleanProperty(properties.getProperty('SUPPORT_EMAIL')) || DEFAULT_CONFIG.SUPPORT_EMAIL,
-    BACKEND_API_KEY: cleanProperty(properties.getProperty('BACKEND_API_KEY')) || DEFAULT_CONFIG.BACKEND_API_KEY
+    API_URL: apiUrl,
+    TICKETS_URL: apiUrl + '/public/tickets',
+    MY_TICKETS_URL: apiUrl + '/public/tickets/my-tickets',
+    CSAT_URL: apiUrl + '/public/tickets/csat',
+    BACKEND_API_KEY: clean_(properties.getProperty('BACKEND_API_KEY')),
+    SUPPORT_EMAIL: clean_(properties.getProperty('SUPPORT_EMAIL')) || DEFAULT_CONFIG.SUPPORT_EMAIL
   };
 }
 
-function createMainCard(e) {
-  const userEmail = Session.getActiveUser().getEmail();
-  const config = getConfig();
-
-  // Try to check if user has resolved tickets awaiting CSAT rating
-  const pendingCsatTicket = checkPendingCsatTicket(userEmail, config);
-
-  if (pendingCsatTicket) {
-    return createCsatRatingCard(pendingCsatTicket);
-  }
-
-  return createTicketFormCard(userEmail, config);
+function configProblem_(config) {
+  if (!/^https:\/\//i.test(config.API_URL)) return 'The add-on is not connected yet: API_URL is missing in Script Properties.';
+  if (!config.BACKEND_API_KEY) return 'The add-on is not connected yet: BACKEND_API_KEY is missing in Script Properties.';
+  return '';
 }
 
-function checkPendingCsatTicket(userEmail, config) {
-  try {
-    if (!config.MY_TICKETS_URL || !userEmail) return null;
+/**
+ * Run from the Apps Script editor after setting the Script Properties.
+ * Logs whether the service desk can be reached with the configured key.
+ */
+function checkConfiguration() {
+  const config = getConfig_();
+  const problem = configProblem_(config);
+  if (problem) {
+    Logger.log('NOT READY: ' + problem);
+    return;
+  }
+  const result = callApi_('get', config.MY_TICKETS_URL + '?email=' + encodeURIComponent(Session.getActiveUser().getEmail() || 'test@kuccps.ac.ke'), null, config);
+  Logger.log(result.success
+    ? 'READY: connected to ' + config.API_URL + ' (' + (result.tickets || []).length + ' of your tickets found).'
+    : 'NOT READY: ' + result.message);
+}
 
-    const headers = {};
-    if (config.BACKEND_API_KEY) {
-      headers['X-API-Key'] = config.BACKEND_API_KEY;
-      headers.Authorization = 'Bearer ' + config.BACKEND_API_KEY;
+/* ------------------------------------------------------------------ cards */
+
+function buildHome_(options) {
+  const config = getConfig_();
+  const userEmail = Session.getActiveUser().getEmail();
+  if (!options.skipCsat && !configProblem_(config)) {
+    const pending = findTicketAwaitingRating_(userEmail, config);
+    if (pending) return buildRatingCard_(pending);
+  }
+  return buildTicketForm_(userEmail, config, options.prefill || {});
+}
+
+function header_(title, subtitle) {
+  const header = CardService.newCardHeader()
+    .setTitle(title)
+    .setImageUrl(LOGO_ICON)
+    .setImageStyle(CardService.ImageStyle.SQUARE)
+    .setImageAltText('KUCCPS');
+  if (subtitle) header.setSubtitle(subtitle);
+  return header;
+}
+
+function buildTicketForm_(userEmail, config, prefill) {
+  const card = CardService.newCardBuilder()
+    .setName('ticketForm')
+    .setHeader(header_('KUCCPS IT Support', 'Log an ICT support ticket'));
+
+  const intro = CardService.newCardSection();
+  intro.addWidget(CardService.newImage().setImageUrl(LOGO_BANNER).setAltText('Kenya Universities and Colleges Central Placement Service'));
+  intro.addWidget(CardService.newDecoratedText()
+    .setTopLabel('Requester')
+    .setText(escape_(userEmail || 'Unknown user'))
+    .setWrapText(true));
+  const problem = configProblem_(config);
+  if (problem) {
+    intro.addWidget(CardService.newTextParagraph().setText('<font color="#b91c1c"><b>' + escape_(problem) + '</b> Please contact ICT.</font>'));
+  }
+  card.addSection(intro);
+
+  const form = CardService.newCardSection().setHeader('Ticket details');
+  if (prefill.subject) {
+    form.addWidget(CardService.newTextParagraph().setText('<font color="#6b7280">Filled in from the email you are reading. Edit as needed.</font>'));
+  }
+
+  const category = CardService.newSelectionInput()
+    .setType(CardService.SelectionInputType.DROPDOWN)
+    .setTitle('Category')
+    .setFieldName('category');
+  ISSUE_CATEGORIES.forEach(function (name) {
+    category.addItem(name, name, name === DEFAULT_CATEGORY);
+  });
+  form.addWidget(category);
+
+  const priority = CardService.newSelectionInput()
+    .setType(CardService.SelectionInputType.DROPDOWN)
+    .setTitle('Priority')
+    .setFieldName('priority');
+  PRIORITY_LEVELS.forEach(function (level) {
+    priority.addItem(level[1], level[0], level[0] === 'Medium');
+  });
+  form.addWidget(priority);
+
+  form.addWidget(CardService.newTextInput()
+    .setFieldName('subject')
+    .setTitle('Subject *')
+    .setHint('e.g. Printer on 3rd floor not printing')
+    .setValue(prefill.subject || ''));
+
+  form.addWidget(CardService.newTextInput()
+    .setFieldName('description')
+    .setTitle('Description *')
+    .setHint('What happened, where, since when, and any error message')
+    .setMultiline(true)
+    .setValue(prefill.description || ''));
+
+  form.addWidget(CardService.newButtonSet().addButton(CardService.newTextButton()
+    .setText('Submit ticket')
+    .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
+    .setBackgroundColor(BRAND_COLOR)
+    .setOnClickAction(CardService.newAction().setFunctionName('submitTicket').setLoadIndicator(CardService.LoadIndicator.SPINNER))));
+
+  form.addWidget(CardService.newTextParagraph().setText(
+    '<font color="#6b7280">You will get a confirmation with your ticket number, and updates, from ' + escape_(config.SUPPORT_EMAIL) + '.</font>'));
+  card.addSection(form);
+  return card.build();
+}
+
+function buildRatingCard_(ticket) {
+  const card = CardService.newCardBuilder()
+    .setName('rating')
+    .setHeader(header_('How did we do?', 'Ticket ' + ticket.ticketNumber + ' is closed'));
+
+  const section = CardService.newCardSection();
+  section.addWidget(CardService.newTextParagraph().setText(
+    'Your request <b>' + escape_(ticket.subject) + '</b> has been resolved. Please rate the support you received.'));
+
+  const rating = CardService.newSelectionInput()
+    .setType(CardService.SelectionInputType.RADIO_BUTTON)
+    .setTitle('Your rating')
+    .setFieldName('rating');
+  [['5', '★★★★★  Excellent'], ['4', '★★★★  Good'], ['3', '★★★  Satisfactory'], ['2', '★★  Poor'], ['1', '★  Very poor']]
+    .forEach(function (option) { rating.addItem(option[1], option[0], option[0] === '5'); });
+  section.addWidget(rating);
+
+  section.addWidget(CardService.newTextInput()
+    .setFieldName('comment')
+    .setTitle('Comments (optional)')
+    .setMultiline(true));
+
+  section.addWidget(CardService.newButtonSet()
+    .addButton(CardService.newTextButton()
+      .setText('Submit rating')
+      .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
+      .setBackgroundColor(BRAND_COLOR)
+      .setOnClickAction(CardService.newAction()
+        .setFunctionName('submitRating')
+        .setParameters({ ticketId: String(ticket.id), ticketNumber: String(ticket.ticketNumber) })
+        .setLoadIndicator(CardService.LoadIndicator.SPINNER)))
+    .addButton(CardService.newTextButton()
+      .setText('Skip - log a new ticket')
+      .setOnClickAction(CardService.newAction().setFunctionName('showHome'))));
+  card.addSection(section);
+  return card.build();
+}
+
+function resultCard_(ok, title, lines) {
+  const config = getConfig_();
+  const card = CardService.newCardBuilder().setHeader(header_(title, ok ? 'KUCCPS IT Support' : 'Something went wrong'));
+  const section = CardService.newCardSection();
+  lines.forEach(function (line) { section.addWidget(CardService.newTextParagraph().setText(line)); });
+  if (!ok) {
+    section.addWidget(CardService.newTextParagraph().setText(
+      '<font color="#6b7280">If this keeps happening, email ' + escape_(config.SUPPORT_EMAIL) + '.</font>'));
+  }
+  section.addWidget(CardService.newButtonSet().addButton(CardService.newTextButton()
+    .setText(ok ? 'Log another ticket' : 'Back')
+    .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
+    .setBackgroundColor(BRAND_COLOR)
+    .setOnClickAction(CardService.newAction().setFunctionName('showHome'))));
+  card.addSection(section);
+  return CardService.newActionResponseBuilder()
+    .setNavigation(CardService.newNavigation().updateCard(card.build()))
+    .build();
+}
+
+function notify_(text) {
+  return CardService.newActionResponseBuilder()
+    .setNotification(CardService.newNotification().setText(text))
+    .build();
+}
+
+/* ------------------------------------------------------------------ actions */
+
+function submitTicket(e) {
+  const config = getConfig_();
+  const problem = configProblem_(config);
+  if (problem) return resultCard_(false, 'Not connected', [escape_(problem)]);
+
+  const input = (e && e.formInput) || {};
+  const subject = clean_(input.subject);
+  const description = clean_(input.description);
+  if (subject.length < 3) return notify_('Please enter a subject (at least 3 characters).');
+  if (description.length < 5) return notify_('Please describe the problem (at least 5 characters).');
+
+  const userEmail = Session.getActiveUser().getEmail();
+  if (!userEmail) return resultCard_(false, 'Could not identify you', ['Gmail did not share your email address with the add-on. Please sign in again and retry.']);
+
+  const result = callApi_('post', config.TICKETS_URL, {
+    subject: subject.slice(0, 255),
+    description: description.slice(0, MAX_DESCRIPTION),
+    requesterEmail: userEmail,
+    category: ISSUE_CATEGORIES.indexOf(input.category) >= 0 ? input.category : DEFAULT_CATEGORY,
+    priority: input.priority || 'Medium'
+  }, config);
+
+  if (!result.success || !result.ticket) {
+    return resultCard_(false, 'Ticket not submitted', [escape_(result.message || 'The service desk did not accept the ticket.')]);
+  }
+  const ticket = result.ticket;
+  const lines = [
+    '<b>Ticket ' + escape_(ticket.ticketNumber) + '</b> has been logged.',
+    escape_(ticket.subject || subject)
+  ];
+  if (ticket.expectedResolution || ticket.slaDueAt) {
+    lines.push('<b>Expected resolution:</b> ' + escape_(ticket.expectedResolution || formatDate_(ticket.slaDueAt)));
+  }
+  lines.push('<font color="#6b7280">A confirmation has been emailed to you. Reply to that email to add information.</font>');
+  return resultCard_(true, 'Ticket submitted', lines);
+}
+
+function submitRating(e) {
+  const config = getConfig_();
+  const params = (e && e.parameters) || {};
+  const input = (e && e.formInput) || {};
+  const rating = parseInt(input.rating, 10);
+  if (!params.ticketId) return notify_('The ticket could not be identified. Please reopen the add-on.');
+  if (!(rating >= 1 && rating <= 5)) return notify_('Please choose a rating.');
+
+  const result = callApi_('post', config.CSAT_URL, {
+    ticketId: params.ticketId,
+    rating: rating,
+    comment: clean_(input.comment).slice(0, 2000),
+    requesterEmail: Session.getActiveUser().getEmail()
+  }, config);
+
+  if (!result.success) {
+    return resultCard_(false, 'Rating not saved', [escape_(result.message || 'Please try again.')]);
+  }
+  return resultCard_(true, 'Thank you', [rating >= 3
+    ? 'Thank you for rating ticket <b>' + escape_(params.ticketNumber) + '</b>.'
+    : 'Thank you for your feedback on ticket <b>' + escape_(params.ticketNumber) + '</b>. An ICT supervisor has been alerted to follow up.']);
+}
+
+/* ------------------------------------------------------------------ helpers */
+
+function findTicketAwaitingRating_(userEmail, config) {
+  if (!userEmail) return null;
+  const result = callApi_('get', config.MY_TICKETS_URL + '?email=' + encodeURIComponent(userEmail), null, config);
+  if (!result.success || !result.tickets) return null;
+  const cutoff = Date.now() - CSAT_PROMPT_DAYS * 24 * 60 * 60 * 1000;
+  for (let i = 0; i < result.tickets.length; i += 1) {
+    const ticket = result.tickets[i];
+    const closedAt = ticket.resolvedAt ? new Date(ticket.resolvedAt).getTime() : 0;
+    if ((ticket.status === 'Closed' || ticket.status === 'Resolved') && !ticket.csatRated && closedAt >= cutoff) {
+      return ticket;
     }
-
-    const url = config.MY_TICKETS_URL + '?email=' + encodeURIComponent(userEmail);
-    const options = {
-      method: 'get',
-      headers: headers,
-      muteHttpExceptions: true
-    };
-
-    const response = UrlFetchApp.fetch(url, options);
-    if (response.getResponseCode() === 200) {
-      const parsed = JSON.parse(response.getContentText());
-      if (parsed.success && parsed.tickets && parsed.tickets.length > 0) {
-        // Find a resolved ticket without CSAT rating
-        const resolvedTicket = parsed.tickets.find(function(t) {
-          return (t.status === 'Resolved' || t.status === 'Closed') && !t.csatRated;
-        });
-        return resolvedTicket || null;
-      }
-    }
-  } catch (err) {
-    Logger.log('Error checking pending CSAT ticket: ' + err);
   }
   return null;
 }
 
-function createTicketFormCard(userEmail, config) {
-  const card = CardService.newCardBuilder();
-
-  const header = CardService.newCardHeader()
-    .setTitle('KUCCPS IT Support')
-    .setSubtitle('Submit a Support Ticket')
-    .setImageUrl('https://www.kuccps.net/sites/default/files/logo.png')
-    .setImageStyle(CardService.ImageStyle.SQUARE);
-
-  card.setHeader(header);
-
-  const section = CardService.newCardSection();
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('<b>Your Email:</b> ' + escapeHtml(userEmail))
-  );
-
-  section.addWidget(CardService.newDivider());
-
-  const categoryDropdown = CardService.newSelectionInput()
-    .setType(CardService.SelectionInputType.DROPDOWN)
-    .setTitle('Issue Category')
-    .setFieldName('category');
-
-  ISSUE_CATEGORIES.forEach(function(category) {
-    categoryDropdown.addItem(category, category, category === 'Incident/Problem Resolution');
-  });
-
-  section.addWidget(categoryDropdown);
-
-  const priorityDropdown = CardService.newSelectionInput()
-    .setType(CardService.SelectionInputType.DROPDOWN)
-    .setTitle('Priority')
-    .setFieldName('priority');
-
-  PRIORITY_LEVELS.forEach(function(priority) {
-    priorityDropdown.addItem(priority[1], priority[0], priority[0] === 'Medium');
-  });
-
-  section.addWidget(priorityDropdown);
-
-  section.addWidget(
-    CardService.newTextInput()
-      .setFieldName('subject')
-      .setTitle('Subject')
-      .setHint('Brief description of the issue')
-      .setMultiline(false)
-  );
-
-  section.addWidget(
-    CardService.newTextInput()
-      .setFieldName('description')
-      .setTitle('Description')
-      .setHint('Provide detailed information about the issue')
-      .setMultiline(true)
-  );
-
-  section.addWidget(CardService.newDivider());
-
-  const submitButton = CardService.newTextButton()
-    .setText('Submit Ticket')
-    .setOnClickAction(CardService.newAction().setFunctionName('submitTicket'))
-    .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
-    .setBackgroundColor('#911414');
-
-  section.addWidget(CardService.newButtonSet().addButton(submitButton));
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('<font color="#6b7280"><i>Updates will be sent from ' + escapeHtml(config.SUPPORT_EMAIL) + '.</i></font>')
-  );
-
-  card.addSection(section);
-  return card.build();
-}
-
-function createCsatRatingCard(ticket) {
-  const card = CardService.newCardBuilder();
-
-  const header = CardService.newCardHeader()
-    .setTitle('Service Satisfaction Survey')
-    .setSubtitle('Ticket #' + ticket.ticketNumber + ' Resolved')
-    .setImageUrl('https://www.kuccps.net/sites/default/files/logo.png')
-    .setImageStyle(CardService.ImageStyle.SQUARE);
-
-  card.setHeader(header);
-
-  const section = CardService.newCardSection();
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('Your IT support request <b>"' + escapeHtml(ticket.subject) + '"</b> was recently marked as <b>Resolved</b>.')
-  );
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('Please rate your satisfaction with the support offered:')
-  );
-
-  section.addWidget(CardService.newDivider());
-
-  // Hidden ticket ID parameter
-  section.addWidget(
-    CardService.newTextInput()
-      .setFieldName('ticketId')
-      .setTitle('Ticket ID')
-      .setValue(ticket.id)
-      .setMultiline(false)
-  );
-
-  const ratingDropdown = CardService.newSelectionInput()
-    .setType(CardService.SelectionInputType.DROPDOWN)
-    .setTitle('Satisfaction Rating')
-    .setFieldName('rating');
-
-  ratingDropdown.addItem('⭐⭐⭐⭐⭐ 5 Stars - Extremely Contented', '5', true);
-  ratingDropdown.addItem('⭐⭐⭐⭐ 4 Stars - Contented', '4', false);
-  ratingDropdown.addItem('⭐⭐⭐ 3 Stars - Satisfied (Good)', '3', false);
-  ratingDropdown.addItem('⭐⭐ 2 Stars - Discontented (Needs Improvement)', '2', false);
-  ratingDropdown.addItem('⭐ 1 Star - Very Discontented', '1', false);
-
-  section.addWidget(ratingDropdown);
-
-  section.addWidget(
-    CardService.newTextInput()
-      .setFieldName('comment')
-      .setTitle('Feedback / Comments (Optional)')
-      .setHint('Share your thoughts or suggestions regarding this service')
-      .setMultiline(true)
-  );
-
-  section.addWidget(CardService.newDivider());
-
-  const submitCsatButton = CardService.newTextButton()
-    .setText('Submit Rating')
-    .setOnClickAction(CardService.newAction().setFunctionName('submitCsatFeedback'))
-    .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
-    .setBackgroundColor('#911414');
-
-  const skipButton = CardService.newTextButton()
-    .setText('Skip for now / New Ticket')
-    .setOnClickAction(CardService.newAction().setFunctionName('onHomepage'))
-    .setTextButtonStyle(CardService.TextButtonStyle.TEXT);
-
-  section.addWidget(CardService.newButtonSet().addButton(submitCsatButton).addButton(skipButton));
-
-  card.addSection(section);
-  return card.build();
-}
-
-function submitTicket(e) {
+// Prefills the form from the email open in Gmail (subject and the start of the message).
+function readOpenMessage_(e) {
   try {
-    const config = getConfig();
-    const formInput = e.formInput || {};
-    const userEmail = Session.getActiveUser().getEmail();
-
-    if (!formInput.subject || !formInput.description) {
-      return createErrorCard('Please fill in all required fields.');
-    }
-
-    const ticketData = {
-      subject: String(formInput.subject).trim(),
-      description: String(formInput.description).trim(),
-      requesterEmail: userEmail,
-      category: formInput.category || 'Incident/Problem Resolution',
-      priority: formInput.priority || 'Medium'
-    };
-
-    const response = submitToBackend(ticketData, config.PUBLIC_TICKET_URL, config);
-
-    if (response.success) {
-      return createSuccessCard(
-        'Ticket created successfully. Ticket number: ' + response.ticket.ticketNumber
-      );
-    }
-
-    return createErrorCard('Backend failed: ' + (response.message || 'Unknown error'));
-  } catch (error) {
-    Logger.log('Error submitting ticket: ' + error);
-    return createErrorCard('An error occurred while submitting the ticket. Please contact ICT if it persists.');
-  }
-}
-
-function submitCsatFeedback(e) {
-  try {
-    const config = getConfig();
-    const formInput = e.formInput || {};
-    const userEmail = Session.getActiveUser().getEmail();
-
-    const rating = parseInt(formInput.rating, 10) || 5;
-    const comment = formInput.comment ? String(formInput.comment).trim() : '';
-    const ticketId = formInput.ticketId;
-
-    if (!ticketId) {
-      return createErrorCard('Ticket ID is missing.');
-    }
-
-    const payload = {
-      ticketId: ticketId,
-      rating: rating,
-      comment: comment,
-      requesterEmail: userEmail
-    };
-
-    const response = submitToBackend(payload, config.CSAT_URL, config);
-
-    if (response.success) {
-      const card = CardService.newCardBuilder();
-      const header = CardService.newCardHeader()
-        .setTitle('Thank You!')
-        .setSubtitle('Feedback Submitted')
-        .setImageUrl('https://www.kuccps.net/sites/default/files/logo.png');
-      card.setHeader(header);
-
-      const section = CardService.newCardSection();
-      const statusText = rating >= 3
-        ? 'Thank you for your positive feedback! We are glad to serve you.'
-        : 'Thank you for your feedback. We regret that the service did not meet your expectations and our ICT supervisor has been alerted to review this.';
-
-      section.addWidget(CardService.newTextParagraph().setText('<b>' + statusText + '</b>'));
-      section.addWidget(CardService.newDivider());
-
-      const newTicketButton = CardService.newTextButton()
-        .setText('Create New Ticket')
-        .setOnClickAction(CardService.newAction().setFunctionName('onHomepage'))
-        .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
-        .setBackgroundColor('#911414');
-
-      section.addWidget(CardService.newButtonSet().addButton(newTicketButton));
-      card.addSection(section);
-
-      return CardService.newActionResponseBuilder()
-        .setNavigation(CardService.newNavigation().updateCard(card.build()))
-        .build();
-    }
-
-    return createErrorCard('Failed to save rating: ' + (response.message || 'Unknown error'));
-  } catch (error) {
-    Logger.log('Error submitting CSAT: ' + error);
-    return createErrorCard('An error occurred while submitting feedback.');
-  }
-}
-
-function submitToBackend(data, url, config) {
-  try {
-    if (!/^https:\/\//i.test(url)) {
-      throw new Error('Set the production HTTPS API_URL in Script Properties.');
-    }
-    if (!config.BACKEND_API_KEY) {
-      throw new Error('Set BACKEND_API_KEY in Script Properties before using ticket intake.');
-    }
-
-    const headers = {};
-    if (config.BACKEND_API_KEY) {
-      headers['X-API-Key'] = config.BACKEND_API_KEY;
-      headers.Authorization = 'Bearer ' + config.BACKEND_API_KEY;
-    }
-
-    const options = {
-      method: 'post',
-      contentType: 'application/json',
-      headers: headers,
-      payload: JSON.stringify(data),
-      muteHttpExceptions: true
-    };
-
-    const response = UrlFetchApp.fetch(url, options);
-    const statusCode = response.getResponseCode();
-    const responseText = response.getContentText();
-
-    let parsed;
-    try {
-      parsed = JSON.parse(responseText);
-    } catch (parseError) {
-      return {
-        success: false,
-        message: 'Backend returned an unreadable response (HTTP ' + statusCode + ').'
-      };
-    }
-
-    if (statusCode < 200 || statusCode >= 300) {
-      return {
-        success: false,
-        message: parsed.message || ('Backend returned HTTP ' + statusCode)
-      };
-    }
-
-    return parsed;
-  } catch (error) {
-    Logger.log('Backend API error: ' + error);
+    if (!e || !e.gmail || !e.gmail.messageId || !e.gmail.accessToken) return {};
+    GmailApp.setCurrentMessageAccessToken(e.gmail.accessToken);
+    const message = GmailApp.getMessageById(e.gmail.messageId);
+    const subject = clean_(message.getSubject()).replace(/^((re|fw|fwd)\s*:\s*)+/i, '');
+    const body = clean_(message.getPlainBody()).split(/\n\s*On .+wrote:\s*\n/)[0].slice(0, 3000);
     return {
-      success: false,
-      message: error.message
+      subject: subject,
+      description: 'From: ' + message.getFrom() + '\n\n' + body
     };
+  } catch (error) {
+    Logger.log('Could not read the open message: ' + error);
+    return {};
   }
 }
 
-function createSuccessCard(message) {
-  const card = CardService.newCardBuilder();
-
-  const header = CardService.newCardHeader()
-    .setTitle('Ticket Submitted Successfully')
-    .setImageUrl('https://www.kuccps.net/sites/default/files/logo.png')
-    .setImageStyle(CardService.ImageStyle.SQUARE);
-
-  card.setHeader(header);
-
-  const section = CardService.newCardSection();
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('<b>' + escapeHtml(message) + '</b>')
-  );
-
-  section.addWidget(CardService.newDivider());
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('You will receive updates by email as the ticket is processed.')
-  );
-
-  const newTicketButton = CardService.newTextButton()
-    .setText('Submit Another Ticket')
-    .setOnClickAction(CardService.newAction().setFunctionName('onHomepage'))
-    .setTextButtonStyle(CardService.TextButtonStyle.TEXT);
-
-  section.addWidget(CardService.newButtonSet().addButton(newTicketButton));
-
-  card.addSection(section);
-
-  return CardService.newActionResponseBuilder()
-    .setNavigation(CardService.newNavigation().updateCard(card.build()))
-    .build();
+function callApi_(method, url, payload, config) {
+  try {
+    const options = {
+      method: method,
+      headers: { 'X-API-Key': config.BACKEND_API_KEY },
+      muteHttpExceptions: true,
+      followRedirects: true
+    };
+    if (payload) {
+      options.contentType = 'application/json';
+      options.payload = JSON.stringify(payload);
+    }
+    const response = UrlFetchApp.fetch(url, options);
+    const status = response.getResponseCode();
+    let body;
+    try {
+      body = JSON.parse(response.getContentText());
+    } catch (parseError) {
+      return { success: false, message: 'The service desk could not be reached (HTTP ' + status + ').' };
+    }
+    if (status === 401 || status === 403) return { success: false, message: 'The add-on key was rejected by the service desk. Please contact ICT.' };
+    if (status === 429) return { success: false, message: 'Too many requests. Please wait a few minutes and try again.' };
+    if (status < 200 || status >= 300) return { success: false, message: body.message || ('The service desk returned HTTP ' + status + '.') };
+    return body;
+  } catch (error) {
+    Logger.log('Service desk request failed: ' + error);
+    return { success: false, message: 'The service desk could not be reached. Please try again shortly.' };
+  }
 }
 
-function createErrorCard(errorMessage) {
-  const config = getConfig();
-  const card = CardService.newCardBuilder();
-
-  const header = CardService.newCardHeader()
-    .setTitle('Submission Failed')
-    .setImageUrl('https://www.kuccps.net/sites/default/files/logo.png')
-    .setImageStyle(CardService.ImageStyle.SQUARE);
-
-  card.setHeader(header);
-
-  const section = CardService.newCardSection();
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('<font color="#dc2626"><b>' + escapeHtml(errorMessage) + '</b></font>')
-  );
-
-  section.addWidget(CardService.newDivider());
-
-  section.addWidget(
-    CardService.newTextParagraph()
-      .setText('Please try again or contact ICT directly at ' + escapeHtml(config.SUPPORT_EMAIL))
-  );
-
-  const tryAgainButton = CardService.newTextButton()
-    .setText('Try Again')
-    .setOnClickAction(CardService.newAction().setFunctionName('onHomepage'))
-    .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
-    .setBackgroundColor('#911414');
-
-  section.addWidget(CardService.newButtonSet().addButton(tryAgainButton));
-
-  card.addSection(section);
-
-  return CardService.newActionResponseBuilder()
-    .setNavigation(CardService.newNavigation().updateCard(card.build()))
-    .build();
+function formatDate_(value) {
+  try {
+    return Utilities.formatDate(new Date(value), 'Africa/Nairobi', "EEE, d MMM yyyy 'at' HH:mm");
+  } catch (error) {
+    return String(value);
+  }
 }
 
-function cleanProperty(value) {
+function clean_(value) {
   return value === null || value === undefined ? '' : String(value).trim();
 }
 
-function escapeHtml(value) {
-  if (value === null || value === undefined) {
-    return '';
-  }
-
-  return String(value)
+function escape_(value) {
+  return clean_(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

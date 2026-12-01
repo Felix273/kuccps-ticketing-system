@@ -1,31 +1,30 @@
 {
   "timeZone": "Africa/Nairobi",
-  "dependencies": {
-    "enabledAdvancedServices": [
-      {
-        "userSymbol": "Gmail",
-        "version": "v1",
-        "serviceId": "gmail"
-      }
-    ]
-  },
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/gmail.addons.execute",
+    "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+    "https://www.googleapis.com/auth/gmail.addons.current.action.compose",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ],
   "addOns": {
     "common": {
       "name": "KUCCPS IT Support",
-      "logoUrl": "https://your-domain.com/kuccps-logo.png",
+      "logoUrl": "https://raw.githubusercontent.com/Felix273/kuccps-ticketing-system/main/google-addon/assets/kuccps-icon-128.png",
       "layoutProperties": {
         "primaryColor": "#911414",
         "secondaryColor": "#d20001"
       },
       "homepageTrigger": {
-        "runFunction": "onHomepage"
+        "runFunction": "onHomepage",
+        "enabled": true
       },
       "universalActions": [
         {
-          "label": "Submit IT Ticket",
-          "runFunction": "onHomepage"
+          "label": "Log an IT ticket",
+          "runFunction": "onUniversalAction"
         }
       ]
     },
@@ -39,7 +38,7 @@
       "composeTrigger": {
         "selectActions": [
           {
-            "text": "Create IT Ticket",
+            "text": "Log an IT ticket",
             "runFunction": "onComposeOpen"
           }
         ],
