@@ -75,7 +75,7 @@ const AdminPanel = ({ currentUser }) => {
   const tab = selectedTab[active.id] || active.tabs?.[0]?.[0];
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="admin-settings grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
       <nav aria-label="Settings sections" className="space-y-1">
         <p className="px-3 pb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Settings</p>
         {sections.map(section => {

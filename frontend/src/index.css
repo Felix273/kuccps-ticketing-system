@@ -27,6 +27,10 @@ body {
   font-family: inherit;
 }
 
+.admin-settings :where(input, textarea)::placeholder {
+  font-family: inherit;
+}
+
 .settings-shell-card {
   border: 1px solid #e4e4e7;
   border-radius: 0.75rem;
