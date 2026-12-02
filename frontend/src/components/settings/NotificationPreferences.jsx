@@ -104,14 +104,9 @@ export const NotificationPreferences = () => {
   };
 
   // All alerts always appear in the bell; these switches control the matching emails.
+  // New tickets are not listed: they show in the bell, and the queue email goes to the
+  // service desk mailbox (Settings → Service Desk), not to individual officers.
   const notificationOptions = [
-    {
-      key: 'emailOnNewTicket',
-      icon: <Mail className="w-5 h-5" />,
-      title: 'New Tickets',
-      description: 'Email me when a new ticket arrives in the queue',
-      color: 'text-[#990024]'
-    },
     {
       key: 'emailOnAssignment',
       icon: <Mail className="w-5 h-5" />,

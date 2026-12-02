@@ -10,7 +10,7 @@ const prisma = require('../lib/prisma');
 
 // Which preference controls the email for each alert type (null = in-app only).
 const EMAIL_PREFERENCE_BY_TYPE = {
-  new_ticket: 'emailOnNewTicket',
+  new_ticket: null, // in-app only; the queue email goes to the service desk mailbox (notifyNewTicket)
   assignment: 'emailOnAssignment',
   status_change: 'emailOnStatusChange',
   comment: 'emailOnNewComment',
@@ -263,12 +263,16 @@ function newTicketDetails(ticket, { requesterName, expectedResolution, source } 
   ];
 }
 
-// Alerts the service desk that a new ticket is waiting: every officer who can work tickets
-// (bell, plus email if their New Tickets alert is on) and the shared new-ticket alert
-// addresses in Settings → Service Desk (always emailed). Each address gets one email.
+// Alerts the service desk that a new ticket is waiting.
+// - Officers who can work tickets see it in the bell (in-app only, never emailed).
+// - The "New ticket in the queue" email goes only to the service desk mailbox: the
+//   New ticket alert addresses in Settings → Service Desk, or the support email if none
+//   are set. The requester is never sent this alert.
 async function notifyNewTicket(ticket, { requesterName, expectedResolution, source } = {}) {
   const title = 'New ticket in the queue';
-  const message = `${ticket.ticketNumber}: ${ticket.subject}\nFrom: ${ticket.requesterEmail} · ${ticket.category} · ${ticket.priority}${expectedResolution ? `\nExpected resolution: ${expectedResolution}` : ''}`;
+  const message = `${ticket.ticketNumber}: ${ticket.subject}
+From: ${ticket.requesterEmail} · ${ticket.category} · ${ticket.priority}${expectedResolution ? `
+Expected resolution: ${expectedResolution}` : ''}`;
   const email = {
     subject: `New ticket: ${ticket.subject}`,
     intro: 'A new ticket has been logged and is waiting to be claimed.',
@@ -280,25 +284,25 @@ async function notifyNewTicket(ticket, { requesterName, expectedResolution, sour
     where: { roleAssignments: { some: { role: { permissions: { some: { permission: { key: 'tickets.work' } } } } } } },
     select: { id: true }
   });
-  const emailed = new Set();
   for (const holder of holders) {
-    const result = await createNotification({ userId: holder.id, ticketId: ticket.id, type: 'new_ticket', title, message });
-    if (!result.created) continue;
-    const address = await emailIfWanted({ userId: holder.id, type: 'new_ticket', title, message, ticketNumber: ticket.ticketNumber, email });
-    if (address) emailed.add(address);
+    await createNotification({ userId: holder.id, ticketId: ticket.id, type: 'new_ticket', title, message });
   }
 
   const settings = await getSystemSettings();
-  const shared = parseEmailList(settings.newTicketAlertEmails).filter(address => !emailed.has(address));
-  for (const address of shared) {
+  const requester = String(ticket.requesterEmail || '').toLowerCase();
+  const configured = parseEmailList(settings.newTicketAlertEmails);
+  const recipients = (configured.length ? configured : parseEmailList(settings.supportEmail))
+    .filter(address => address !== requester);
+  let emailed = 0;
+  for (const address of recipients) {
     try {
       await sendEmailNotification(address, { title, message, ticketNumber: ticket.ticketNumber, ...email });
-      emailed.add(address);
+      emailed += 1;
     } catch (error) {
       console.error('New ticket alert email failed:', { address, message: error.message });
     }
   }
-  return { officers: holders.length, emailed: emailed.size };
+  return { officers: holders.length, emailed };
 }
 
 // Morning summary for officers who opted in: their open tickets and anything overdue.

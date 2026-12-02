@@ -388,6 +388,11 @@ async function processIncomingEmail(emailData) {
       settings.smtpUser, settings.supportEmail, settings.noreplyEmail, settings.imapUser,
       process.env.EMAIL_USER, process.env.IMAP_USER, process.env.SUPPORT_EMAIL
     ].filter(Boolean).map(address => String(address).toLowerCase()));
+    // The service desk's own "New ticket in the queue" alerts land in the support mailbox for
+    // the team to read: never a ticket, and left unread (see processUnseen).
+    if (parsed.headers?.has('x-kuccps-alert')) {
+      return { success: true, skipped: true, reason: 'service desk alert' };
+    }
     if (isAutomatedMessage(parsed, from, ownAddresses)) {
       console.log('Skipped automated/self-sent email from', from);
       return { success: true, skipped: true, reason: 'automated message' };
@@ -632,6 +637,9 @@ function startEmailMonitoring() {
   let reconnectDelayMs = 5000;
   let reconnectTimer = null;
   let intakeStartedAt = null;
+  // Messages deliberately left unread (service desk alerts, mail from before intake started),
+  // remembered so they are not downloaded again on every check.
+  const leftUnread = new Set();
 
   function processUnseen() {
     if (!imap || imap.state !== 'authenticated' || !intakeStartedAt) return;
@@ -645,8 +653,9 @@ function startEmailMonitoring() {
     // IMAP SINCE has day precision; the exact cut-off is applied per message below.
     const startDay = new Date(startedAt.getTime() - 24 * 60 * 60 * 1000);
 
-    connection.search(['UNSEEN', ['SINCE', startDay]], (searchError, uids) => {
-      if (searchError || !uids?.length) {
+    connection.search(['UNSEEN', ['SINCE', startDay]], (searchError, found) => {
+      const uids = (found || []).filter(uid => !leftUnread.has(uid));
+      if (searchError || !uids.length) {
         if (searchError) console.error('IMAP search error:', searchError.message);
         finishRun();
         return;
@@ -666,11 +675,14 @@ function startEmailMonitoring() {
           // Mail that was already in the mailbox before intake started is left unread and untouched.
           if (message.date && new Date(message.date) < startedAt) {
             await Promise.resolve(message.body).catch(() => null);
+            if (message.uid) leftUnread.add(message.uid);
             continue;
           }
           try {
             const result = await processIncomingEmail(await message.body);
-            if (result.success && message.uid) {
+            if (result.reason === 'service desk alert') {
+              if (message.uid) leftUnread.add(message.uid);
+            } else if (result.success && message.uid) {
               await new Promise(resolve => connection.addFlags(message.uid, '\\Seen', () => resolve()));
             }
           } catch (error) {

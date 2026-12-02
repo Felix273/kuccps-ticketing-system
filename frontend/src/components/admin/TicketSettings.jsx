@@ -160,7 +160,7 @@ const TicketSettings = () => {
             className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500"
             disabled={saving}
           />
-          <p className="mt-1 text-xs text-gray-500">Every new ticket is emailed to these addresses (for example a shared ICT mailbox), with its details and an Open ticket link. ICT officers are also emailed if their New Tickets alert is on. Do not enter the support mailbox that receives requester emails.</p>
+          <p className="mt-1 text-xs text-gray-500">The "New ticket in the queue" email (ticket details and an Open ticket link) goes only to these addresses. If empty, it goes to the support email. Officers see new tickets in the bell; the requester never receives this alert. The alert stays unread in the mailbox and is never turned into a ticket.</p>
         </div>
       </div>
 

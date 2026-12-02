@@ -94,7 +94,7 @@ Every alert appears in the bell. It is also emailed when the officer's matching 
 
 | Event | Who | Email setting |
 | --- | --- | --- |
-| New ticket in the queue (email, add-on, or reopened without an officer) | Everyone who can work tickets | New Tickets |
+| New ticket in the queue (email, add-on, or reopened without an officer) | Everyone who can work tickets (bell only) | Not emailed to officers; the queue email goes to the service desk mailbox (below) |
 | Ticket assigned to you | The officer | Ticket Assignments |
 | Someone else changed the status of your ticket | The ticket's officer | Status Changes |
 | Requester replied, or a colleague commented | The ticket's officer (managers if unassigned) | Replies & Comments |
@@ -108,16 +108,11 @@ The escalation email recipients in *Settings → Service Desk* (for example the 
 
 ### New ticket alert email
 
-Every new ticket, whether it comes from the Google Workspace add-on or from an email to the support mailbox, triggers an alert email to:
-
-- every ICT officer who can work tickets and has the **New Tickets** alert on, and
-- the **New ticket alert addresses** in *Settings → Service Desk* (for example a shared ICT mailbox). These are always emailed.
-
-Each address receives the alert once. The email shows the ticket number, subject, requester, directorate, category, priority, resolution due date, how it was received and the full description, with an **Open ticket** button. The button opens the ticket in the service desk; an officer who is not signed in signs in first and then lands on that ticket.
+Every new ticket, whether it comes from the Google Workspace add-on or from an email to the support mailbox, triggers a "New ticket in the queue" email to the **service desk mailbox only**: the **New ticket alert addresses** in *Settings → Service Desk*, or the support email (`support@kuccps.ac.ke`) if none are set. Officers see the new ticket in the bell but are not emailed, and the requester never receives this alert (they get only their confirmation). The email shows the ticket number, subject, requester, directorate, category, priority, resolution due date, how it was received and the full description, with an **Open ticket** button. The button opens the ticket in the service desk; an officer who is not signed in signs in first and then lands on that ticket.
 
 All officer alerts (assignments, replies, escalations) carry the same **Open ticket** button. The links use the address in the backend's `PUBLIC_APP_URL` setting, so it must be the address officers use (for example `https://192.168.16.80`).
 
-Alert emails are marked as automatic, so the email intake never turns them into tickets, even if one reaches the support mailbox. Do not use the support mailbox itself as a new ticket alert address.
+Alert emails are marked as automatic. When one arrives in the support mailbox the email intake leaves it **unread** for the team and never turns it into a ticket.
 
 ## Activity log
 
