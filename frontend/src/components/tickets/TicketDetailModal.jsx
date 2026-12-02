@@ -352,17 +352,17 @@ ${text}` : text));
         <div className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-hidden flex flex-col font-sans">
           
           {/* Header */}
-          <div className="p-5 sm:p-6 border-b border-zinc-200 bg-white">
+          <div className="p-5 sm:p-6 border-b border-white/20 bg-[#990024]">
             <div className="flex items-start justify-between gap-4 mb-2">
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <span className="font-mono text-xs text-zinc-400">
-                    Tickets / <strong className="text-zinc-900 font-bold">#{ticket.ticketNumber}</strong>
+                  <span className="font-mono text-xs text-rose-100">
+                    Tickets / <strong className="text-white font-bold">#{ticket.ticketNumber}</strong>
                   </span>
 
-                  <div className="h-3 w-[1px] bg-zinc-200"></div>
+                  <div className="h-3 w-[1px] bg-white/30"></div>
 
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-zinc-200 bg-zinc-50 text-zinc-700">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-white/25 bg-white/10 text-white">
                     <span className={`w-1.5 h-1.5 rounded-full ${
                       ticket.status === 'Resolved' ? 'bg-emerald-500' :
                       ticket.status === 'OnHold' ? 'bg-purple-500' :
@@ -372,7 +372,7 @@ ${text}` : text));
                     {STATUS_DISPLAY_NAMES[ticket.status] || ticket.status}
                   </span>
 
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-zinc-200 bg-zinc-50 text-zinc-700">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-white/25 bg-white/10 text-white">
                     <span className={`w-1.5 h-1.5 rounded-full ${
                       ticket.priority === 'Critical' || ticket.priority === 'VeryHigh' ? 'bg-rose-500 animate-pulse' :
                       ticket.priority === 'High' ? 'bg-amber-500' : 'bg-zinc-400'
@@ -381,14 +381,14 @@ ${text}` : text));
                   </span>
                 </div>
 
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 leading-snug truncate">
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-snug truncate">
                   {ticket.subject}
                 </h2>
               </div>
 
               <button
                 onClick={onClose}
-                className="p-1.5 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer shrink-0"
+                className="p-1.5 text-rose-100 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer shrink-0"
                 title="Close (Esc)"
               >
                 <X className="w-5 h-5" />
@@ -396,26 +396,26 @@ ${text}` : text));
             </div>
 
             {/* Metadata Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 mt-3 border-t border-zinc-100 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 mt-3 border-t border-white/20 text-xs">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Requester</p>
-                <p className="font-mono text-zinc-800 font-medium truncate mt-0.5">{ticket.requesterEmail}</p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-rose-100 font-semibold">Requester</p>
+                <p className="font-mono text-white font-medium truncate mt-0.5">{ticket.requesterEmail}</p>
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Created Date</p>
-                <p className="font-mono text-zinc-800 font-medium mt-0.5 tabular-nums">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-rose-100 font-semibold">Created Date</p>
+                <p className="font-mono text-white font-medium mt-0.5 tabular-nums">
                   {new Date(ticket.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Claimed By</p>
-                <p className="font-mono text-zinc-800 font-medium truncate mt-0.5">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-rose-100 font-semibold">Claimed By</p>
+                <p className="font-mono text-white font-medium truncate mt-0.5">
                   {ticket.assignedTo?.name || 'Unassigned'}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Category</p>
-                <p className="font-mono text-zinc-800 font-medium truncate mt-0.5">{ticket.category || 'General Support'}</p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-rose-100 font-semibold">Category</p>
+                <p className="font-mono text-white font-medium truncate mt-0.5">{ticket.category || 'General Support'}</p>
               </div>
             </div>
           </div>
