@@ -18,8 +18,7 @@ const DEFAULT_CONFIG = {
 
 // KUCCPS logo, served from the project's public GitHub repository (always reachable by Google).
 const ASSET_BASE = 'https://raw.githubusercontent.com/Felix273/kuccps-ticketing-system/main/google-addon/assets/';
-const LOGO_ICON = ASSET_BASE + 'kuccps-icon-128.png';
-const LOGO_BANNER = ASSET_BASE + 'kuccps-banner.png';
+const LOGO_ICON = ASSET_BASE + 'kuccps-icon-256.png';
 const BRAND_COLOR = '#911414';
 
 // ICT Service Charter categories, spelled exactly as the service desk expects.
@@ -51,10 +50,6 @@ const MAX_DESCRIPTION = 10000;
 
 function onHomepage() {
   return buildHome_({});
-}
-
-function onGmailOpen(e) {
-  return buildHome_({ prefill: readOpenMessage_(e) });
 }
 
 function onComposeOpen() {
@@ -143,7 +138,6 @@ function buildTicketForm_(userEmail, config, prefill) {
     .setHeader(header_('KUCCPS IT Support', 'Log an ICT support ticket'));
 
   const intro = CardService.newCardSection();
-  intro.addWidget(CardService.newImage().setImageUrl(LOGO_BANNER).setAltText('Kenya Universities and Colleges Central Placement Service'));
   intro.addWidget(CardService.newDecoratedText()
     .setTopLabel('Requester')
     .setText(escape_(userEmail || 'Unknown user'))
@@ -343,24 +337,6 @@ function findTicketAwaitingRating_(userEmail, config) {
     }
   }
   return null;
-}
-
-// Prefills the form from the email open in Gmail (subject and the start of the message).
-function readOpenMessage_(e) {
-  try {
-    if (!e || !e.gmail || !e.gmail.messageId || !e.gmail.accessToken) return {};
-    GmailApp.setCurrentMessageAccessToken(e.gmail.accessToken);
-    const message = GmailApp.getMessageById(e.gmail.messageId);
-    const subject = clean_(message.getSubject()).replace(/^((re|fw|fwd)\s*:\s*)+/i, '');
-    const body = clean_(message.getPlainBody()).split(/\n\s*On .+wrote:\s*\n/)[0].slice(0, 3000);
-    return {
-      subject: subject,
-      description: 'From: ' + message.getFrom() + '\n\n' + body
-    };
-  } catch (error) {
-    Logger.log('Could not read the open message: ' + error);
-    return {};
-  }
 }
 
 function callApi_(method, url, payload, config) {
