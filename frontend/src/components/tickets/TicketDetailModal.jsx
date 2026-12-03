@@ -684,7 +684,8 @@ ${text}` : text));
                 </ol>
                 {ticket.resolutionNotes && (
                   <div className="p-3 rounded border border-emerald-100 bg-emerald-50/50 font-sans">
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-800">Resolution record</p>
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-800">Internal resolution note</p>
+                    <p className="mt-1 text-[10px] text-zinc-500">Saved for ICT reference and future similar-ticket suggestions; not sent to the requester.</p>
                     <p className="mt-1 whitespace-pre-line text-zinc-800">{ticket.resolutionNotes}</p>
                     <p className="mt-2 text-[11px] text-zinc-600">
                       Effectiveness: {ticket.resolutionEffectiveness ? `${ticket.resolutionEffectiveness}/5` : 'not rated'}

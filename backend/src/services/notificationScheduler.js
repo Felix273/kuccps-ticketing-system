@@ -3,7 +3,7 @@
 //                time, the assigned officer (or administrators, if unclaimed) is alerted.
 //  2. Escalate — when the deadline (plus any configured escalation grace) passes, the ticket
 //                is escalated to administrators and the configured escalation email
-//                addresses, and the requester is told it has been escalated.
+//                addresses.
 // Each stage is sent once per ticket and written to the activity log. The SLA clock only
 // runs for Open/InProgress tickets — On Hold tickets are skipped (their deadlines are
 // pushed back when they resume).
@@ -95,7 +95,6 @@ async function sendEscalations(now, settings, administrators) {
     orderBy: { slaDueAt: 'asc' }
   });
   const extraEmails = parseEmails(settings?.escalationEmails);
-  const { sendEmail } = require('./emailService');
   let escalated = 0;
 
   for (const ticket of candidates) {
@@ -126,10 +125,6 @@ async function sendEscalations(now, settings, administrators) {
       await sendEmailNotification(address, { title: 'Ticket escalated: SLA exceeded', message, ticketNumber: ticket.ticketNumber }).catch(() => null);
     }
     const emailRecipients = [...officerRecipients.values()].map(recipient => recipient.email).filter(Boolean).concat(extraRecipients);
-    await sendEmail(ticket.requesterEmail, 'ticketUpdated', {
-      ...ticket,
-      comment: 'Your ticket is taking longer than our Service Charter target and has been escalated to ICT supervisors for priority attention. We will update you as soon as there is progress. No action is required from you.'
-    }).catch(() => null);
     await recordTicketEvent(prisma, {
       ticketId: ticket.id,
       field: EVENTS.slaBreach,

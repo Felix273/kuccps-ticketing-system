@@ -13,7 +13,7 @@ const EFFECTIVENESS_LABELS = {
  * Collects the details the API requires for a lifecycle action:
  *  - mode "resolve": resolution notes (required), officer's effectiveness rating, whether the
  *    fix is reusable (creates a knowledge-base draft), recommendations, and an optional
- *    knowledge-base tip to include in the requester's email. Resolving closes the ticket.
+ *    related knowledge-base article. Resolution details are internal and power future suggestions.
  *  - mode "hold": the reason (required) — it is emailed to the requester and pauses the SLA.
  */
 export const TicketActionDialog = ({ mode, ticket, articles = [], isLoading, onSubmit, onCancel }) => {
@@ -68,7 +68,7 @@ export const TicketActionDialog = ({ mode, ticket, articles = [], isLoading, onS
               </h2>
               <p className="text-[11px] text-zinc-500">
                 {isResolve
-                  ? `The ticket closes immediately. ${ticket.requesterEmail} receives your resolution and a satisfaction rating link.`
+                  ? `The ticket closes immediately. ${ticket.requesterEmail} receives a closure confirmation and satisfaction rating link. Your resolution notes stay internal and help guide similar tickets.`
                   : `The SLA timer pauses. ${ticket.requesterEmail} is emailed the reason below.`}
               </p>
             </div>
@@ -83,11 +83,11 @@ export const TicketActionDialog = ({ mode, ticket, articles = [], isLoading, onS
             <>
               <div>
                 <label htmlFor="resolution-notes" className="mb-1 block text-xs font-semibold text-zinc-700">
-                  How was the issue resolved? <span className="text-rose-600">*</span>
+                  Internal resolution notes <span className="text-rose-600">*</span>
                 </label>
                 <textarea id="resolution-notes" rows={4} value={notes} onChange={event => setNotes(event.target.value)} className={fieldClass}
-                  placeholder="Describe the fix. This is sent to the requester." autoFocus />
-                <p className="mt-1 text-[10px] text-zinc-400">At least 10 characters.</p>
+                  placeholder="Describe the diagnosis and fix. ICT officers can use this as a guide for similar issues. It is not emailed to the requester." autoFocus />
+                <p className="mt-1 text-[10px] text-zinc-400">At least 10 characters. Saved for ICT reference and future ticket suggestions.</p>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -98,7 +98,7 @@ export const TicketActionDialog = ({ mode, ticket, articles = [], isLoading, onS
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="resolution-tip" className="mb-1 block text-xs font-semibold text-zinc-700">Knowledge tip for the requester</label>
+                  <label htmlFor="resolution-tip" className="mb-1 block text-xs font-semibold text-zinc-700">Related knowledge article (internal)</label>
                   <select id="resolution-tip" value={articleId} onChange={event => setArticleId(event.target.value)} className={fieldClass}>
                     <option value="">None</option>
                     {articles.map(article => <option key={article.id} value={article.id}>{article.title}</option>)}
@@ -109,7 +109,7 @@ export const TicketActionDialog = ({ mode, ticket, articles = [], isLoading, onS
                 <input type="checkbox" checked={reusable} onChange={event => setReusable(event.target.checked)} className="mt-0.5" disabled={Boolean(articleId)} />
                 <span>
                   This solution can be reused for similar issues
-                  <span className="block text-[10px] text-zinc-400">A knowledge-base draft is created from this ticket for administrator review.</span>
+                  <span className="block text-[10px] text-zinc-400">Resolution notes already appear in staff suggestions. Selecting this also creates a knowledge-base draft for administrator review.</span>
                 </span>
               </label>
               <div>

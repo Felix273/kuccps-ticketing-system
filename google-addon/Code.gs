@@ -12,7 +12,7 @@
  */
 
 const DEFAULT_CONFIG = {
-  API_URL: '',
+  API_URL: 'https://influences-benchmark-muscles-parade.trycloudflare.com/api/public/tickets',
   SUPPORT_EMAIL: 'support@kuccps.ac.ke'
 };
 

@@ -547,9 +547,9 @@ exports.getTicketById = async (req, res) => {
 
 // Updates a ticket and drives its lifecycle:
 // - Resolving closes the ticket immediately (no waiting for the requester's rating);
-//   a resolution note is required and the rating email is still sent.
+//   a resolution note is required for internal reference and future suggestions.
 // - On Hold requires a reason and pauses the SLA clock; resuming pushes the deadlines
-//   back by the time spent on hold and tells the requester the new expected date.
+//   back by the time spent on hold.
 // - Every change is written to the activity log with the officer's name.
 exports.updateTicket = async (req, res) => {
   try {
@@ -805,8 +805,6 @@ exports.updateTicket = async (req, res) => {
       }
     }
 
-    await notifyRequesterOfChange({ existing, ticket, actor, wantsResolve, holdReason, deadlinesShifted, assignee, knowledgeArticle });
-
     const notificationRecipients = new Set();
     if (ticket.status !== existing.status) {
       if (existing.createdById) notificationRecipients.add(existing.createdById);
@@ -885,40 +883,6 @@ async function createKnowledgeDraftFromTicket(ticket, actor) {
   });
 }
 
-// Requester emails for each lifecycle step, stating what happens next and when.
-async function notifyRequesterOfChange({ existing, ticket, actor, wantsResolve, holdReason, deadlinesShifted, assignee, knowledgeArticle }) {
-  const base = { ...ticket, emailMessageId: existing.emailMessageId };
-  const expected = ticket.slaDueAt ? `Expected resolution: ${formatDueDate(ticket.slaDueAt)}.` : '';
-
-  if (wantsResolve) {
-    const tip = knowledgeArticle
-      ? `\n\nTip to avoid or fix this next time — "${knowledgeArticle.title}":\n${knowledgeArticle.excerpt || (knowledgeArticle.resolution || '').slice(0, 600)}`
-      : '';
-    return sendEmail(ticket.requesterEmail, 'ticketResolved', {
-      ...base,
-      resolutionComment: `${ticket.resolutionNotes}${tip}\n\nThis ticket is now closed. If the problem continues, reply to this email and an ICT officer will review your message and reopen the ticket if needed. Please rate our service using the buttons below.`
-    });
-  }
-
-  let comment = null;
-  if (ticket.status === 'OnHold' && existing.status !== 'OnHold') {
-    comment = `Your ticket has been placed on hold.\nReason: ${holdReason}\n\nWhat we need from you: if the reason above asks for information or action from you, please reply to this email. The resolution timer is paused while the ticket is on hold.`;
-  } else if (existing.status === 'OnHold' && ticket.status !== 'OnHold') {
-    comment = `Work on your ticket has resumed. ${deadlinesShifted ? 'Because it was on hold, the expected resolution time has been updated. ' : ''}${expected}`;
-  } else if (['Resolved', 'Closed'].includes(existing.status) && ACTIVE_STATUSES.includes(ticket.status)) {
-    comment = `Your ticket has been reopened and will be worked on again${ticket.assignedTo?.name ? ` by ${ticket.assignedTo.name}` : ''}. ${expected}`;
-  } else if (assignee && assignee.id !== existing.assignedToId) {
-    comment = `Your ticket has been assigned to ${assignee.name}, who is now investigating it. ${expected}\nNo action is required from you unless the officer contacts you.`;
-  } else if (ticket.status === 'InProgress' && existing.status !== 'InProgress') {
-    comment = `Your ticket is being investigated. ${expected}`;
-  } else if (ticket.slaDueAt && existing.slaDueAt && new Date(ticket.slaDueAt).getTime() !== new Date(existing.slaDueAt).getTime()) {
-    comment = `The expected resolution time for your ticket has changed. ${expected}`;
-  }
-
-  if (!comment) return null;
-  return sendEmail(ticket.requesterEmail, 'ticketUpdated', { ...base, comment });
-}
-
 function formatDueDate(date) {
   return new Date(date).toLocaleString('en-GB', {
     timeZone: process.env.TICKET_TIMEZONE || 'Africa/Nairobi',
@@ -988,14 +952,6 @@ exports.escalateTicket = async (req, res) => {
         content: `Escalated ${type} to ${targetUser.name}.${safeReason ? ` Reason: ${safeReason}` : ''}`
       }
     });
-    // The target officer is alerted (in-app + email, per their escalation alert setting) below.
-    // Keep the requester informed that their ticket has been escalated.
-    await sendEmail(updated.requesterEmail, 'ticketUpdated', {
-      ...updated,
-      emailMessageId: ticket.emailMessageId,
-      comment: `Your ticket has been escalated to ${targetUser.name} for further attention.${updated.slaDueAt ? ` Expected resolution: ${formatDueDate(updated.slaDueAt)}.` : ''}\nNo action is required from you.`
-    });
-
     if (targetUser.id !== userId) {
       await createTicketNotification({
         userId: targetUser.id,
