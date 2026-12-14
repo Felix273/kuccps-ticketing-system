@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { AlertCircle, User, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
+import { AlertCircle, User, Lock, Eye, EyeOff, LogIn, ChevronDown, ChevronUp } from 'lucide-react';
 
-export const LoginPage = ({ onLogin, onBack, notice }) => {
+export const LoginPage = ({ onLogin, onBack }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showDemoCreds, setShowDemoCreds] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,18 +27,23 @@ export const LoginPage = ({ onLogin, onBack, notice }) => {
     }
   };
 
+  const fillCredentials = (u, p) => {
+    setUsername(u);
+    setPassword(p);
+  };
+
   return (
     <div 
       className="min-h-screen w-full relative flex items-center justify-center p-4 bg-cover bg-center bg-no-repeat overflow-hidden select-none font-sans"
       style={{
         backgroundImage: `
-          linear-gradient(135deg, rgba(133, 10, 30, 0.90) 0%, rgba(98, 8, 22, 0.94) 100%),
-          url('/office-bg.jpg')
+          linear-gradient(135deg, rgba(110, 8, 22, 0.68) 0%, rgba(55, 4, 12, 0.78) 100%),
+          url('/it-server-bg.jpg?v=3')
         `
       }}
     >
       {/* Decorative Dot Matrix behind card */}
-      <div className="absolute right-[22%] top-[18%] hidden lg:grid grid-cols-6 gap-3 opacity-40 pointer-events-none">
+      <div className="absolute right-[20%] top-[18%] hidden lg:grid grid-cols-6 gap-3 opacity-50 pointer-events-none">
         {Array.from({ length: 30 }).map((_, i) => (
           <div key={i} className="w-1.5 h-1.5 rounded-full bg-white"></div>
         ))}
@@ -57,39 +63,38 @@ export const LoginPage = ({ onLogin, onBack, notice }) => {
         
         {/* Header Dual Logo Banner */}
         <div className="flex items-center justify-center gap-4 sm:gap-6 pb-3 border-b border-gray-100">
-          {/* Official artwork from kuccps.net; the coat of arms already carries "Republic of Kenya". */}
-          <img
-            src="/kenya-coat-of-arms.png"
-            alt="Republic of Kenya"
-            className="h-[4.5rem] sm:h-20 w-auto object-contain"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          />
+          <div className="flex flex-col items-center">
+            <img 
+              src="/kenya-coat-of-arms.png" 
+              alt="Republic of Kenya" 
+              className="h-14 sm:h-16 w-auto object-contain"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+            <span className="text-[9px] font-extrabold tracking-wider text-gray-800 uppercase mt-1">
+              Republic of Kenya
+            </span>
+          </div>
 
-          <div className="h-16 w-[1px] bg-gray-300"></div>
+          <div className="h-12 w-[1px] bg-gray-300"></div>
 
-          <img
-            src="/kuccps-logo.png"
-            alt="Kenya Universities and Colleges Central Placement Service"
-            className="h-16 sm:h-[4.5rem] w-auto object-contain"
-          />
+          <div className="flex items-center">
+            <img 
+              src="/kuccps-logo.png" 
+              alt="KUCCPS Logo" 
+              className="h-12 sm:h-14 w-auto object-contain"
+            />
+          </div>
         </div>
 
         {/* Portal Title & Subtitle */}
         <div className="text-center mt-6 mb-7">
-          <h1 className="font-headline text-3xl sm:text-[2.1rem] font-bold text-gray-700 uppercase leading-none tracking-[0.04em]">
-            Self Service Portal
+          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-800 tracking-wider uppercase">
+            ICT TICKETING SYSTEM
           </h1>
           <p className="text-xs sm:text-sm text-gray-400 font-normal mt-1">
             Please sign-in to your account
           </p>
         </div>
-
-        {/* Opened from a ticket link in an alert email */}
-        {notice && !error && (
-          <div className="mb-5 p-3 bg-zinc-50 border border-zinc-200 text-zinc-700 rounded-lg text-xs text-center">
-            {notice}
-          </div>
-        )}
 
         {/* Error Alert */}
         {error && (
@@ -103,7 +108,7 @@ export const LoginPage = ({ onLogin, onBack, notice }) => {
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* USERNAME */}
           <div>
-            <label className="block text-[11px] font-bold text-gray-600 tracking-[0.18em] uppercase mb-1.5">
+            <label className="block text-[11px] font-bold text-gray-600 tracking-wider uppercase mb-1.5">
               Username
             </label>
             <div className="relative flex items-center">
@@ -123,7 +128,7 @@ export const LoginPage = ({ onLogin, onBack, notice }) => {
           {/* PASSWORD */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[11px] font-bold text-gray-600 tracking-[0.18em] uppercase">
+              <label className="text-[11px] font-bold text-gray-600 tracking-wider uppercase">
                 Password
               </label>
               <button
@@ -183,6 +188,36 @@ export const LoginPage = ({ onLogin, onBack, notice }) => {
           </p>
         </div>
 
+        {/* Collapsible Local Demo Credentials */}
+        <div className="mt-4 pt-3 border-t border-dashed border-gray-200">
+          <button
+            type="button"
+            onClick={() => setShowDemoCreds(!showDemoCreds)}
+            className="w-full flex items-center justify-between text-[11px] text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <span>Developer Test Accounts</span>
+            {showDemoCreds ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          {showDemoCreds && (
+            <div className="mt-2.5 p-2.5 bg-gray-50 rounded-lg text-[11px] space-y-1.5 text-gray-600">
+              <div 
+                onClick={() => fillCredentials('admin', 'admin123')}
+                className="flex justify-between items-center p-1 rounded hover:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <span>Admin: <strong className="text-gray-800">admin</strong></span>
+                <span className="text-[10px] text-[#990024] font-semibold">Click to fill</span>
+              </div>
+              <div 
+                onClick={() => fillCredentials('itstaff', 'staff123')}
+                className="flex justify-between items-center p-1 rounded hover:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <span>Staff: <strong className="text-gray-800">itstaff</strong></span>
+                <span className="text-[10px] text-[#990024] font-semibold">Click to fill</span>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

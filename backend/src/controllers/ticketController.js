@@ -166,6 +166,12 @@ if (priority && !normalizedPriority) {
           where: { id: ticket.id },
           data: { emailMessageId: emailResult.messageId }
         });
+      } else if (!emailResult.success) {
+        auditLog('ticket.confirmation_email_failed', {
+          requestId: req.id,
+          ticketNumber: ticket.ticketNumber,
+          error: emailResult.error || 'Email service returned an unsuccessful result'
+        });
       }
     } catch (emailError) {
       auditLog('ticket.confirmation_email_failed', { requestId: req.id, ticketNumber: ticket.ticketNumber, error: emailError.message });

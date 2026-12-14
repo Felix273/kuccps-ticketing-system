@@ -88,6 +88,16 @@ This guide covers email-related issues and their resolution.
 
 ## Testing Email
 
+Ticket creation is not rolled back when an email cannot be sent. Check the backend
+logs for `ticket.confirmation_email_failed` and the SMTP error after creating a
+ticket. In admin email settings, send a test email to verify SMTP independently.
+
+Complete environment SMTP credentials (`SMTP_USER` and `SMTP_PASSWORD`, or the
+`EMAIL_SMTP_*` / legacy `EMAIL_*` aliases) take precedence over saved credentials.
+If no complete environment credential pair is configured, saved admin SMTP
+credentials are used. Confirm the selected account accepts SMTP authentication
+with the admin test-email option; Gmail requires an app password.
+
 ```bash
 # Backend test endpoint
 curl -X POST http://localhost:5000/api/notifications/test \
